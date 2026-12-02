@@ -152,6 +152,7 @@ def publish_tul(sb: Supa, src: Path, work: Path):
     return list(build_data.LAST_WARNINGS)
 
 
+DETAIL_CAP = 20000   # maksimal baris per daftar penanda
 BILLING_MAX_NEW = 3   # maksimal file Excel baru dibaca per sinkron (tiap file ~2,5 menit); sisanya di sinkron berikutnya
 _PARTIAL = {"billing": False}
 
@@ -193,6 +194,9 @@ def publish_billing(sb: Supa, src: Path, work: Path):
             continue
         stamp = now()
         for k, rows in detail.items():
+            if len(rows) > DETAIL_CAP:  # daftar yang membengkak (mis. kolom kVArh terisi hampir semua baris) memicu statement timeout di Supabase
+                warns.append(f"{p.name}: daftar {k} {len(rows)} baris, disimpan {DETAIL_CAP} teratas menurut kWh")
+                rows = rows[:DETAIL_CAP]
             doc(f"bd:{ym}:{k}", {"cols": bb.DETAIL_COLS, "rows": rows}, stamp)
         doc(f"bc:{ym}", vec, stamp)
         doc(f"bn:{ym}", names, stamp)
