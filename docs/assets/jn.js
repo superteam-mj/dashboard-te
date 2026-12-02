@@ -45,14 +45,14 @@
       const { data: ses } = await sb.auth.getSession();
       userMail = ((ses.session && ses.session.user.email) || '').toLowerCase();
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await sb.from('jn720_followups').select('id,idpel,thblrek,hasil,tindak,catatan,tanggal').order('id', { ascending: true }).range(from, from + 999);
+        const { data, error } = await sb.from('jn720_followups').select('id,idpel,thblrek,hasil,tindak,catatan,tanggal,foto').order('id', { ascending: true }).range(from, from + 999);
         if (error) throw new Error(error.message);
         data.forEach((r) => FU.set(r.idpel + '|' + r.thblrek, r));
         if (data.length < 1000) break;
       }
       const { data: ed } = await sb.from('to_editors').select('email').maybeSingle();
       isEditor = !!ed;
-    } catch (e) { fuErr = /jn720_followups/.test(e.message) ? 'tabel jn720_followups belum dibuat (jalankan bagian 8 supabase/schema.sql)' : e.message; }
+    } catch (e) { fuErr = /foto/.test(e.message) ? 'kolom foto belum ada (jalankan bagian 9 supabase/schema.sql)' : /jn720_followups/.test(e.message) ? 'tabel jn720_followups belum dibuat (jalankan bagian 8 supabase/schema.sql)' : e.message; }
   }
   function lazy() { if (!loading) { loading = load(); loading.catch(() => { loading = null; }); } return loading; }
 
@@ -92,11 +92,11 @@
   function table() {
     const rows = filtered(), shown = rows.slice(0, 400);
     $('jnHint').textContent = `${fmt(rows.length)} pelanggan${rows.length > shown.length ? `, ditampilkan ${fmt(shown.length)} pertama (Excel berisi semua)` : ''} · urut prioritas lalu selisih kWh terbesar`;
-    $('jnTbl').innerHTML = th(['THBLREK', 'Unit', 'IDPEL', 'Nama', 'Tarif', 'Daya', 'Jam nyala', 'Selisih kWh', 'Muncul', 'Prioritas', 'Dugaan penyebab', 'Status', 'Hasil', 'Tindak lanjut', '']) + '<tbody>' +
+    $('jnTbl').innerHTML = th(['THBLREK', 'Unit', 'IDPEL', 'Nama', 'Tarif', 'Daya', 'Jam nyala', 'Selisih kWh', 'Muncul', 'Prioritas', 'Dugaan penyebab', 'Status', 'Hasil', 'Tindak lanjut', 'Foto', '']) + '<tbody>' +
       (shown.map((x) => { const f = fu(x);
         return `<tr><td class="l">${esc(x.ym)}</td><td class="l">${esc(x.ulp)}</td><td class="l">${esc(x.idpel)}</td><td class="l">${esc(x.nama)}</td><td>${esc(x.tarif)}</td><td>${fmt(x.daya)}</td><td>${fmt(x.jn)}</td><td><b>${fmt(x.sel)}</b></td><td>${x.n}×</td>` +
           `<td><b style="color:${PRIOC[x.p]}">${PRIO[x.p]}</b></td><td class="l">${esc(x.dg)}</td><td><span class="jn-st ${f ? 'ok' : 'no'}">${f ? 'SUDAH' : 'BELUM'}</span></td><td class="l">${f ? esc(HASIL[f.hasil] || f.hasil) : '–'}</td><td class="l">${f ? esc(TINDAK[f.tindak] || f.tindak) : '–'}</td>` +
-          `<td><button type="button" class="b-link" data-k="${esc(x.idpel + '|' + x.ym)}">${isEditor ? 'Isi' : 'Detail'} ›</button></td></tr>`; }).join('') || '<tr><td colspan="15">Tidak ada pelanggan pada filter ini.</td></tr>') + '</tbody>';
+          `<td>${f && f.foto && f.foto.length ? '📷 ' + f.foto.length : '–'}</td><td><button type="button" class="b-link" data-k="${esc(x.idpel + '|' + x.ym)}">${isEditor ? 'Isi' : 'Detail'} ›</button></td></tr>`; }).join('') || '<tr><td colspan="16">Tidak ada pelanggan pada filter ini.</td></tr>') + '</tbody>';
   }
 
   function panel() {
@@ -109,11 +109,35 @@
     $('jnPBody').innerHTML = `<div class="jn-grid"><div><b>Data rekening</b><br>${esc(x.ulp)} · tarif ${esc(x.tarif)} · daya ${fmt(x.daya)} VA${String(x.kogol) === '1' ? ' · pengukuran tidak langsung (CT)' : ''}<br>` +
       `kWh sebelum koreksi <b>${fmt(x.kwh0)}</b> (jam nyala ${fmt(x.jn)}) → terbiling <b>${fmt(x.kwh1)}</b> (jam nyala ${fmt(x.jn1)})<br>Selisih kWh billing <b>${fmt(x.sel)}</b> · batas ${BATAS} jam nyala = ${fmt(x.daya * BATAS / 1000)} kWh pada daya ini` +
       `</div><div><b>Dugaan penyebab: ${esc(x.dg)}</b><br>${esc(x.saran)}<br>Prioritas <b style="color:${PRIOC[x.p]}">${PRIO[x.p]}</b> · muncul ${x.n}× · riwayat: ${hist.map((h) => `${h.ym.slice(2)} (${fmt(h.sel)} kWh)`).join(', ')}</div></div>` +
-      (f ? `<div class="to-insp-last"><b>Pemeriksaan:</b> ${esc(HASIL[f.hasil] || f.hasil)} · tindak lanjut: ${esc(TINDAK[f.tindak] || f.tindak)} · ${esc(f.tanggal)}${f.catatan ? '<br>' + esc(f.catatan) : ''}${isEditor ? ` <button type="button" class="b-link" id="jnDel" data-id="${f.id}">Hapus catatan</button>` : ''}</div>` : '') +
+      (f ? `<div class="to-insp-last"><b>Pemeriksaan:</b> ${esc(HASIL[f.hasil] || f.hasil)} · tindak lanjut: ${esc(TINDAK[f.tindak] || f.tindak)} · ${esc(f.tanggal)}${f.catatan ? '<br>' + esc(f.catatan) : ''}${f.foto && f.foto.length ? '<div class="jn-ph" id="jnPh">Memuat foto…</div>' : ''}${isEditor ? ` <button type="button" class="b-link" id="jnDel" data-id="${f.id}">Hapus catatan</button>` : ''}</div>` : '') +
       (isEditor && !f ? '<div class="jn-form"><label>Hasil pemeriksaan<select id="jnFH">' + Object.entries(HASIL).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('') + '</select></label>' +
         '<label>Tindak lanjut<select id="jnFT">' + Object.entries(TINDAK).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('') + '</select></label>' +
-        `<label>Tanggal<input type="date" id="jnFD" value="${new Date().toISOString().slice(0, 10)}"></label><label class="jn-wide">Catatan<input type="text" id="jnFN" maxlength="300" placeholder="Opsional"></label><button type="button" class="btn" id="jnFS">Simpan</button><span id="jnFM" class="hint"></span></div>` : '');
+        `<label>Tanggal<input type="date" id="jnFD" value="${new Date().toISOString().slice(0, 10)}"></label><label class="jn-wide">Catatan<input type="text" id="jnFN" maxlength="300" placeholder="Opsional"></label><label class="jn-wide">Foto bukti (maks. 4)<input type="file" id="jnFF" accept="image/*" multiple></label><button type="button" class="btn" id="jnFS">Simpan</button><span id="jnFM" class="hint"></span></div>` : '');
+    if (f && f.foto && f.foto.length) photos(f.foto);
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  async function photos(paths) {
+    const { data, error } = await DashAuth.sb.storage.from('jn720-foto').createSignedUrls(paths, 3600), host = $('jnPh');
+    if (!host) return;
+    if (error || !data) { host.textContent = 'Foto tidak dapat dimuat' + (error ? ' (' + error.message + ')' : ''); return; }
+    host.innerHTML = data.map((d) => (d.signedUrl ? `<a href="${esc(d.signedUrl)}" target="_blank" rel="noopener noreferrer"><img src="${esc(d.signedUrl)}" alt="Foto bukti pemeriksaan" loading="lazy"></a>` : '')).join('');
+  }
+
+  // perkecil foto di browser (maks. 1280 px, JPEG) agar unggahan ringan di jaringan lapangan
+  function shrink(file) {
+    return new Promise((ok, no) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b ? ok(b) : no(new Error('foto tidak bisa diproses'))), 'image/jpeg', 0.8);
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); no(new Error('berkas bukan gambar yang valid')); };
+      im.src = url;
+    });
   }
 
   function drawGauge(p) {
@@ -126,8 +150,8 @@
 
   function xls() {
     const rows = filtered();
-    XlsxMini.download(`monitoring-jn720-${cur}.xlsx`, 'JN720', ['THBLREK', 'Unit', 'IDPEL', 'Nama', 'Tarif', 'Daya', 'kWh sebelum koreksi', 'Jam nyala sebelum koreksi', 'kWh terbiling', 'Selisih kWh', 'Muncul (periode)', 'Prioritas', 'Dugaan penyebab', 'Saran pemeriksaan', 'Status', 'Hasil pemeriksaan', 'Tindak lanjut', 'Catatan'],
-      rows.map((x) => { const f = fu(x); return [x.ym, x.ulp, x.idpel, x.nama, x.tarif, x.daya, x.kwh0, x.jn, x.kwh1, x.sel, x.n, PRIO[x.p], x.dg, x.saran, f ? 'Sudah' : 'Belum', f ? (HASIL[f.hasil] || f.hasil) : '', f ? (TINDAK[f.tindak] || f.tindak) : '', f ? f.catatan || '' : '']; }));
+    XlsxMini.download(`monitoring-jn720-${cur}.xlsx`, 'JN720', ['THBLREK', 'Unit', 'IDPEL', 'Nama', 'Tarif', 'Daya', 'kWh sebelum koreksi', 'Jam nyala sebelum koreksi', 'kWh terbiling', 'Selisih kWh', 'Muncul (periode)', 'Prioritas', 'Dugaan penyebab', 'Saran pemeriksaan', 'Status', 'Hasil pemeriksaan', 'Tindak lanjut', 'Catatan', 'Jumlah foto'],
+      rows.map((x) => { const f = fu(x); return [x.ym, x.ulp, x.idpel, x.nama, x.tarif, x.daya, x.kwh0, x.jn, x.kwh1, x.sel, x.n, PRIO[x.p], x.dg, x.saran, f ? 'Sudah' : 'Belum', f ? (HASIL[f.hasil] || f.hasil) : '', f ? (TINDAK[f.tindak] || f.tindak) : '', f ? f.catatan || '' : '', f && f.foto ? f.foto.length : 0]; }));
   }
 
   async function show() {
@@ -158,13 +182,25 @@
       const x = ROWS.find((r) => r.idpel + '|' + r.ym === sel); if (!x) return;
       if (e.target.id === 'jnFS') {
         const m = $('jnFM'); e.target.disabled = true; m.textContent = 'Menyimpan…';
-        const { error } = await DashAuth.sb.from('jn720_followups').insert({ idpel: x.idpel, thblrek: x.ym, hasil: $('jnFH').value, tindak: $('jnFT').value, tanggal: $('jnFD').value, catatan: $('jnFN').value.trim() || null });
-        if (error) { e.target.disabled = false; m.textContent = 'Gagal: ' + error.message; return; }
+        const files = [...($('jnFF').files || [])].slice(0, 4), paths = [];
+        try {
+          for (let i = 0; i < files.length; i++) {
+            m.textContent = `Mengunggah foto ${i + 1}/${files.length}…`;
+            const blob = await shrink(files[i]), p = `${x.idpel}/${x.ym}/${Date.now()}-${i}.jpg`;
+            const up = await DashAuth.sb.storage.from('jn720-foto').upload(p, blob, { contentType: 'image/jpeg', upsert: false });
+            if (up.error) throw new Error(up.error.message);
+            paths.push(p);
+          }
+        } catch (err) { if (paths.length) await DashAuth.sb.storage.from('jn720-foto').remove(paths); e.target.disabled = false; m.textContent = 'Gagal unggah foto: ' + err.message; return; }
+        m.textContent = 'Menyimpan…';
+        const { error } = await DashAuth.sb.from('jn720_followups').insert({ idpel: x.idpel, thblrek: x.ym, hasil: $('jnFH').value, tindak: $('jnFT').value, tanggal: $('jnFD').value, catatan: $('jnFN').value.trim() || null, foto: paths });
+        if (error) { if (paths.length) await DashAuth.sb.storage.from('jn720-foto').remove(paths); e.target.disabled = false; m.textContent = 'Gagal: ' + error.message; return; }
         await loadFu(); render(); panel();
       } else if (e.target.id === 'jnDel') {
         if (!confirm('Hapus catatan pemeriksaan ini?')) return;
-        const { error } = await DashAuth.sb.from('jn720_followups').delete().eq('id', +e.target.dataset.id);
+        const cur1 = fu(x), { error } = await DashAuth.sb.from('jn720_followups').delete().eq('id', +e.target.dataset.id);
         if (error) { alert('Gagal: ' + error.message); return; }
+        if (cur1 && cur1.foto && cur1.foto.length) await DashAuth.sb.storage.from('jn720-foto').remove(cur1.foto);
         await loadFu(); render(); panel();
       }
     });
