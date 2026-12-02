@@ -175,6 +175,7 @@ def publish_billing(sb: Supa, src: Path, work: Path):
     parsed = {}  # ym -> (vektor, nama) hanya yang baru dibaca
 
     def doc(id_, data, stamp):
+        print(f"    simpan {id_} ({len(json.dumps(data, ensure_ascii=False)) // 1024} KB)", flush=True)
         sb.upsert("tul_data", [{"id": id_, "data": data, "generated_at": stamp}], "id")
 
     def save(analytics):
