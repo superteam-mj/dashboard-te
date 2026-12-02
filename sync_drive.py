@@ -386,6 +386,9 @@ def publish_jn720(sb: Supa, src: Path, work: Path):
         print(f"    {x['file']}: {x['rows']} baris")
     print(f"    {len(doc['rows'])} baris, periode {', '.join(doc['periods'])}")
     sb.upsert("tul_data", [{"id": "jn720", "data": doc, "generated_at": doc["generated_at"]}], "id")
+    url = os.environ.get("GDRIVE_BRIDGE_URL", "").strip()  # alamat jembatan Drive untuk unggah foto dari website (dilindungi token login, bukan rahasia)
+    if url:
+        sb.upsert("tul_data", [{"id": "config:foto", "data": {"url": url}, "generated_at": now()}], "id")
     return warns
 
 

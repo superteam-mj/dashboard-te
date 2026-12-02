@@ -94,3 +94,14 @@ Aktifkan 2FA di GitHub, Supabase, dan Google, dan simpan recovery codes terpisah
 - `git push` setelah setiap perubahan; cek dengan `git status -sb` (tidak boleh ada `ahead`).
 - Ekspor berkala data Supabase (menu Backup di dashboard Supabase atau `pg_dump`) ke Drive. Opsional.
 - Jika token atau secret pernah bocor, buat ulang (rotate) dan perbarui di GitHub Secrets dan `Code.gs`.
+
+## Foto bukti pemeriksaan (Monitoring JN720) di Google Drive
+
+Foto yang diunggah dari website disimpan di Drive Anda (folder `Pengendalian Susut/P2TL/Foto JN720/<IDPEL>/<periode>/`), bukan di Supabase.
+Browser mengompres foto (bukti maks. 1280 px, thumbnail maks. 360 px) lalu mengirimnya ke Apps Script bersama token login Supabase; skrip memastikan
+token sah dan akunnya terdaftar di `to_editors` sebelum menyimpan. Token jembatan (`TOKEN`) tidak pernah dikirim ke browser. Di Supabase hanya tercatat id berkas.
+
+1. Buka proyek Apps Script yang sudah ada → ganti seluruh isi `Code.gs` dengan `apps_script/Code.gs` terbaru dari repo (isi lagi `TOKEN` dan `ROOT_ID` seperti semula).
+2. **Deploy → Manage deployments → ikon pensil → Version: New version → Deploy** (alamat `/exec` tetap sama). Setujui izin tambahan bila diminta (akses Drive penuh dan permintaan ke layanan eksternal).
+3. Jalankan bagian 9 `supabase/schema.sql` (menambah kolom `foto`).
+4. Jalankan sinkron `jn720` sekali (Actions → Sinkron Drive → only = jn720); ini menyimpan alamat jembatan ke website.

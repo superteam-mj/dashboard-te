@@ -16,7 +16,7 @@
   const HASIL = { beban_wajar: 'Beban memang tinggi (wajar)', stand_salah: 'Stand/pembacaan salah', ct_faktor: 'CT / faktor kali bermasalah', p2tl: 'Temuan P2TL', tidak_bisa: 'Tidak bisa diperiksa' };
   const TINDAK = { koreksi_rekening: 'Koreksi rekening', perbaikan_ct: 'Perbaikan / ganti CT atau meter', naik_daya: 'Naikkan daya / ubah tarif', tagsus: 'Tagihan susulan P2TL', pantau: 'Pantau bulan depan', tidak_perlu: 'Tidak perlu tindakan' };
   const PRIO = ['Kritis', 'Tinggi', 'Sedang'], PRIOC = ['#d6232a', '#eb6834', '#6a7380'];
-  let D = null, loading = null, ROWS = [], FU = new Map(), fuErr = '', isEditor = false, userMail = '', cur = '', F = { u: '', s: '', q: '', p: '' }, sel = null, gauge = null;
+  let D = null, loading = null, ROWS = [], FU = new Map(), fuErr = '', isEditor = false, userMail = '', cur = '', F = { u: '', s: '', q: '', p: '' }, sel = null, gauge = null, BR = '';
 
   function prio(x) { return x.jn >= 3 * BATAS || x.sel >= 5000 || x.n >= 3 ? 0 : x.jn >= 1.5 * BATAS || x.sel >= 1000 || x.n >= 2 ? 1 : 2; }
   function dugaan(x) {
@@ -52,6 +52,8 @@
       }
       const { data: ed } = await sb.from('to_editors').select('email').maybeSingle();
       isEditor = !!ed;
+      const { data: cf } = await sb.from('tul_data').select('data').eq('id', 'config:foto').maybeSingle();
+      BR = cf && cf.data && cf.data.url ? cf.data.url : '';
     } catch (e) { fuErr = /foto/.test(e.message) ? 'kolom foto belum ada (jalankan bagian 9 supabase/schema.sql)' : /jn720_followups/.test(e.message) ? 'tabel jn720_followups belum dibuat (jalankan bagian 8 supabase/schema.sql)' : e.message; }
   }
   function lazy() { if (!loading) { loading = load(); loading.catch(() => { loading = null; }); } return loading; }
@@ -117,28 +119,51 @@
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  async function photos(paths) {
-    const { data, error } = await DashAuth.sb.storage.from('jn720-foto').createSignedUrls(paths, 3600), host = $('jnPh');
-    if (!host) return;
-    if (error || !data) { host.textContent = 'Foto tidak dapat dimuat' + (error ? ' (' + error.message + ')' : ''); return; }
-    host.innerHTML = data.map((d) => (d.signedUrl ? `<a href="${esc(d.signedUrl)}" target="_blank" rel="noopener noreferrer"><img src="${esc(d.signedUrl)}" alt="Foto bukti pemeriksaan" loading="lazy"></a>` : '')).join('');
+  // Foto disimpan di Google Drive lewat jembatan Apps Script (apps_script/Code.gs); di Supabase hanya tercatat id berkas "penuh|thumbnail".
+  async function bridge(body) {
+    if (!BR) throw new Error('alamat jembatan foto belum diatur (jalankan sinkron jn720 sekali)');
+    const { data: ses } = await DashAuth.sb.auth.getSession();
+    const r = await fetch(BR, { method: 'POST', body: JSON.stringify({ ...body, jwt: ses.session ? ses.session.access_token : '' }) });  // tanpa header khusus = tidak ada preflight CORS
+    const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    return j;
+  }
+  const IMG = new Map();
+  async function imgUrl(id) {
+    if (!IMG.has(id)) IMG.set(id, bridge({ action: 'get', id }).then((j) => { const bin = atob(j.b64), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return URL.createObjectURL(new Blob([a], { type: 'image/jpeg' })); }));
+    return IMG.get(id);
+  }
+  async function photos(list) {
+    const host = $('jnPh'); if (!host) return;
+    host.innerHTML = list.map((e, i) => `<a href="#" class="jn-pa" data-i="${i}"><img alt="Foto bukti pemeriksaan" style="visibility:hidden"></a>`).join('');
+    host.onclick = async (ev) => {
+      const a = ev.target.closest('a[data-i]'); if (!a) return;
+      ev.preventDefault();
+      const w = window.open('', '_blank');   // dibuka sebelum menunggu agar tidak diblokir popup
+      try { const u = await imgUrl(list[+a.dataset.i].split('|')[0]); if (w) w.location = u; } catch (err) { if (w) w.close(); alert('Foto tidak dapat dibuka: ' + err.message); }
+    };
+    list.forEach(async (e, i) => {
+      const img = host.querySelector(`a[data-i="${i}"] img`);
+      try { img.src = await imgUrl(e.split('|')[1] || e.split('|')[0]); img.style.visibility = ''; } catch (err) { if (i === 0) host.insertAdjacentHTML('afterbegin', `<span class="hint">Foto tidak dapat dimuat (${esc(err.message)})</span>`); }
+    });
   }
 
-  // perkecil foto di browser (maks. 1280 px, JPEG) agar unggahan ringan di jaringan lapangan
-  function shrink(file) {
+  // perkecil foto di browser: foto bukti maks. 1280 px (JPEG 80%), thumbnail maks. 360 px agar tampilan web ringan
+  function shrink(file, max, q) {
     return new Promise((ok, no) => {
       const url = URL.createObjectURL(file), im = new Image();
       im.onload = () => {
-        const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
         c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
-        c.toBlob((b) => (b ? ok(b) : no(new Error('foto tidak bisa diproses'))), 'image/jpeg', 0.8);
+        c.toBlob((b) => (b ? ok(b) : no(new Error('foto tidak bisa diproses'))), 'image/jpeg', q);
       };
       im.onerror = () => { URL.revokeObjectURL(url); no(new Error('berkas bukan gambar yang valid')); };
       im.src = url;
     });
   }
+  const b64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('gagal membaca foto')); r.readAsDataURL(blob); });
 
   function drawGauge(p) {
     if (document.body.dataset.view !== 'jn' || typeof echarts === 'undefined') return;
@@ -182,25 +207,24 @@
       const x = ROWS.find((r) => r.idpel + '|' + r.ym === sel); if (!x) return;
       if (e.target.id === 'jnFS') {
         const m = $('jnFM'); e.target.disabled = true; m.textContent = 'Menyimpan…';
-        const files = [...($('jnFF').files || [])].slice(0, 4), paths = [];
+        const files = [...($('jnFF').files || [])].slice(0, 4), paths = [], ids = [];
         try {
           for (let i = 0; i < files.length; i++) {
-            m.textContent = `Mengunggah foto ${i + 1}/${files.length}…`;
-            const blob = await shrink(files[i]), p = `${x.idpel}/${x.ym}/${Date.now()}-${i}.jpg`;
-            const up = await DashAuth.sb.storage.from('jn720-foto').upload(p, blob, { contentType: 'image/jpeg', upsert: false });
-            if (up.error) throw new Error(up.error.message);
-            paths.push(p);
+            m.textContent = `Mengompres & mengunggah foto ${i + 1}/${files.length} ke Google Drive…`;
+            const [full, thumb] = await Promise.all([shrink(files[i], 1280, 0.8), shrink(files[i], 360, 0.7)]);
+            const up = await bridge({ action: 'upload', idpel: x.idpel, ym: x.ym, full: await b64(full), thumb: await b64(thumb) });
+            ids.push(up.full, up.thumb); paths.push(up.full + '|' + up.thumb);
           }
-        } catch (err) { if (paths.length) await DashAuth.sb.storage.from('jn720-foto').remove(paths); e.target.disabled = false; m.textContent = 'Gagal unggah foto: ' + err.message; return; }
+        } catch (err) { if (ids.length) bridge({ action: 'delete', ids }).catch(() => {}); e.target.disabled = false; m.textContent = 'Gagal unggah foto: ' + err.message; return; }
         m.textContent = 'Menyimpan…';
         const { error } = await DashAuth.sb.from('jn720_followups').insert({ idpel: x.idpel, thblrek: x.ym, hasil: $('jnFH').value, tindak: $('jnFT').value, tanggal: $('jnFD').value, catatan: $('jnFN').value.trim() || null, foto: paths });
-        if (error) { if (paths.length) await DashAuth.sb.storage.from('jn720-foto').remove(paths); e.target.disabled = false; m.textContent = 'Gagal: ' + error.message; return; }
+        if (error) { if (ids.length) bridge({ action: 'delete', ids }).catch(() => {}); e.target.disabled = false; m.textContent = 'Gagal: ' + error.message; return; }
         await loadFu(); render(); panel();
       } else if (e.target.id === 'jnDel') {
         if (!confirm('Hapus catatan pemeriksaan ini?')) return;
         const cur1 = fu(x), { error } = await DashAuth.sb.from('jn720_followups').delete().eq('id', +e.target.dataset.id);
         if (error) { alert('Gagal: ' + error.message); return; }
-        if (cur1 && cur1.foto && cur1.foto.length) await DashAuth.sb.storage.from('jn720-foto').remove(cur1.foto);
+        if (cur1 && cur1.foto && cur1.foto.length) bridge({ action: 'delete', ids: cur1.foto.flatMap((p) => p.split('|')) }).catch(() => {});
         await loadFu(); render(); panel();
       }
     });

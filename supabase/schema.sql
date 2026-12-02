@@ -181,16 +181,6 @@ revoke all on public.jn720_followups from anon;
 revoke all on public.jn720_followups from authenticated;
 grant select, insert, delete on public.jn720_followups to authenticated;
 
--- 9) Foto bukti pemeriksaan JN720: kolom foto (daftar path) + bucket Storage privat 'jn720-foto'. Dibaca semua pengguna login; diunggah/dihapus hanya penginput (to_editors).
+-- 9) Foto bukti pemeriksaan JN720: kolom foto = daftar "idBerkasPenuh|idBerkasThumbnail" di Google Drive (diunggah lewat jembatan Apps Script, bukan Supabase Storage).
 alter table public.jn720_followups add column if not exists foto text[] not null default '{}';
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-  values ('jn720-foto', 'jn720-foto', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
-  on conflict (id) do update set public = false, file_size_limit = 5242880, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
-drop policy if exists "jn720 foto baca"  on storage.objects;
-drop policy if exists "jn720 foto isi"   on storage.objects;
-drop policy if exists "jn720 foto hapus" on storage.objects;
-create policy "jn720 foto baca" on storage.objects for select to authenticated using (bucket_id = 'jn720-foto');
-create policy "jn720 foto isi" on storage.objects for insert to authenticated
-  with check (bucket_id = 'jn720-foto' and exists (select 1 from public.to_editors e where lower(e.email) = lower(auth.jwt() ->> 'email')));
-create policy "jn720 foto hapus" on storage.objects for delete to authenticated
-  using (bucket_id = 'jn720-foto' and exists (select 1 from public.to_editors e where lower(e.email) = lower(auth.jwt() ->> 'email')));
+-- (Bila sebelumnya sempat menjalankan versi lama bagian 9, bucket 'jn720-foto' di Storage tidak dipakai lagi dan boleh dihapus dari Dashboard > Storage.)
