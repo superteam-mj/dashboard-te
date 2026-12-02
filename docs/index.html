@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="assets/style.css?v=12">
+  <link rel="stylesheet" href="assets/style.css?v=13">
   <link rel="stylesheet" href="assets/leaflet.css">
   <script>
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -139,6 +139,7 @@
               <button type="button" data-p="hasil">Hasil pemeriksaan TO</button>
               <button type="button" data-p="ts">Realisasi Tagihan Susulan</button>
               <button type="button" data-p="rp">Realisasi P2TL (kategori &amp; hitrate TO)</button>
+              <button type="button" data-p="jn">Monitoring JN720</button>
             </div>
           </div>
         </div>
@@ -710,6 +711,34 @@
     <footer class="foot" id="rpFoot"></footer>
   </main>
 
+  <main class="wrap billing gm" id="jnApp" aria-label="Monitoring JN720">
+    <div class="s-head"><div class="crumb"><span>Pengendalian Susut</span><i>›</i><span>P2TL</span><i>›</i><b>Monitoring JN720</b></div>
+      <label class="field" style="margin:0"><span>Periode rekening</span><select id="jnP" aria-label="Periode rekening"></select></label></div>
+    <div class="s-msg" id="jnMsg" hidden></div>
+    <div id="jnBody" hidden>
+      <p class="hint" style="padding:0 4px">Pelanggan yang jam nyalanya melewati 720 jam: kWh pada rekening dibatasi ke 720 jam nyala sehingga sebagian pemakaian tidak tertagih (selisih kWh billing). Pantau, periksa, dan catat tindak lanjutnya.</p>
+      <section class="kpis b-kpis b-k4" id="jnKpis" aria-label="Ringkasan JN720"></section>
+      <section class="grid">
+        <article class="card span-2"><div class="jn-top">
+          <div class="jn-dark"><div class="jn-dh">Progres pemeriksaan</div><div class="jn-gw"><div id="jnGauge" style="height:190px"></div><div class="jn-gp" id="jnGaugePct">0%</div><div class="jn-gl">pelanggan sudah diperiksa</div></div><div class="jn-tot" id="jnTot"></div></div>
+          <div class="jn-right"><div class="jn-sec"><h3>Progres per unit</h3><div id="jnUnit"></div></div>
+            <div class="jn-two"><div class="jn-sec"><h3>Hasil pemeriksaan</h3><div id="jnHasil"></div></div><div class="jn-sec"><h3>Tindak lanjut</h3><div id="jnTind"></div></div></div>
+            <div class="jn-sec"><h3>Pelanggan berulang</h3><div class="table-wrap b-dwrap" id="jnRep"></div></div></div></div></article>
+        <article class="card span-2" id="jnPanel" hidden>
+          <div class="card-head"><div><h2 id="jnPTitle"></h2></div><div class="tools"><button type="button" class="btn ghost" id="jnPClose">Tutup</button></div></div><div id="jnPBody" style="padding:0 4px 8px"></div></article>
+        <article class="card span-2">
+          <div class="card-head"><div><h2>Rincian pelanggan JN720</h2><p class="hint" id="jnHint"></p><p class="hint" id="jnFuMsg"></p></div><div class="tools"><button type="button" class="btn" id="jnXls">Unduh Excel (.xlsx)</button></div></div>
+          <div class="b-dfilters"><label class="field b-dq"><span>Cari nama atau IDPEL</span><input type="search" id="jnQ" placeholder="Cari nama pelanggan atau IDPEL" aria-label="Cari"></label>
+            <label class="field"><span>Unit</span><select id="jnU"></select></label>
+            <label class="field"><span>Prioritas</span><select id="jnPr"><option value="">Semua</option><option value="0">Kritis</option><option value="1">Tinggi</option><option value="2">Sedang</option></select></label>
+            <label class="field"><span>Status</span><select id="jnS"><option value="">Semua status</option><option value="belum">Belum diperiksa</option><option value="sudah">Sudah diperiksa</option></select></label></div>
+          <div class="table-wrap b-dwrap"><table id="jnTbl" class="b-tbl b-det"></table></div>
+        </article>
+      </section>
+    </div>
+    <footer class="foot" id="jnFoot"></footer>
+  </main>
+
   <main class="wrap billing gm" id="dpApp" aria-label="Mon DPM">
     <div class="s-head"><div class="crumb"><span>Transaksi Energi</span><i>›</i><b>Mon DPM</b></div></div>
     <div class="s-msg" id="dpMsg" hidden></div>
@@ -1050,7 +1079,7 @@
   <script src="assets/leaflet.js"></script><!-- Leaflet 1.9.4 (BSD-2-Clause) -->
   <script src="assets/share.js?v=6"></script>
   <script src="assets/billing.js?v=7"></script>
-  <script src="assets/dlpd.js?v=15"></script>
+  <script src="assets/dlpd.js?v=16"></script>
   <script src="assets/gm.js?v=9"></script>
   <script src="assets/amr.js?v=2"></script>
   <script src="assets/lbkb.js?v=2"></script>
@@ -1059,10 +1088,11 @@
   <script src="assets/ts.js?v=21"></script>
   <script src="assets/rp.js?v=2"></script>
   <script src="assets/dpm.js?v=1"></script>
+  <script src="assets/jn.js?v=1"></script>
   <script src="assets/beranda.js?v=8"></script>
   <script src="assets/insight.js?v=1"></script>
   <script src="assets/kinerja.js?v=4"></script>
-  <script src="assets/susut.js?v=8"></script>
+  <script src="assets/susut.js?v=9"></script>
   <script src="assets/search.js?v=1"></script>
   <script src="assets/tblx.js?v=1"></script>
 </body>

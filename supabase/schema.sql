@@ -153,3 +153,30 @@ create policy "editor boleh hapus" on public.gm_targets for delete to authentica
 revoke all on public.gm_targets from anon;
 revoke all on public.gm_targets from authenticated;
 grant select, insert, update, delete on public.gm_targets to authenticated;
+
+-- 8) Tindak lanjut Monitoring JN720 (P2TL): hasil pemeriksaan dan tindak lanjut per pelanggan per periode rekening. Dibaca semua pengguna login; diisi/dihapus hanya penginput (to_editors).
+create table if not exists public.jn720_followups (
+  id         bigint generated always as identity primary key,
+  idpel      text        not null,
+  thblrek    text        not null check (thblrek ~ '^[0-9]{6}$'),
+  hasil      text        not null check (hasil in ('beban_wajar', 'stand_salah', 'ct_faktor', 'p2tl', 'tidak_bisa')),
+  tindak     text        not null check (tindak in ('koreksi_rekening', 'perbaikan_ct', 'naik_daya', 'tagsus', 'pantau', 'tidak_perlu')),
+  catatan    text        check (char_length(catatan) <= 300),
+  tanggal    date        not null default current_date,
+  created_by text        not null default lower(coalesce(auth.jwt() ->> 'email', '')),
+  created_at timestamptz not null default now()
+);
+create index if not exists jn720_followups_idpel_idx on public.jn720_followups (idpel, thblrek);
+alter table public.jn720_followups enable row level security;
+drop policy if exists "login boleh baca"   on public.jn720_followups;
+drop policy if exists "editor boleh isi"   on public.jn720_followups;
+drop policy if exists "editor boleh hapus" on public.jn720_followups;
+create policy "login boleh baca" on public.jn720_followups for select to authenticated using (true);
+create policy "editor boleh isi" on public.jn720_followups for insert to authenticated
+  with check (lower(created_by) = lower(auth.jwt() ->> 'email')
+              and exists (select 1 from public.to_editors e where lower(e.email) = lower(auth.jwt() ->> 'email')));
+create policy "editor boleh hapus" on public.jn720_followups for delete to authenticated
+  using (exists (select 1 from public.to_editors e where lower(e.email) = lower(auth.jwt() ->> 'email')));
+revoke all on public.jn720_followups from anon;
+revoke all on public.jn720_followups from authenticated;
+grant select, insert, delete on public.jn720_followups to authenticated;
