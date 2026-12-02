@@ -63,6 +63,13 @@ def main():
         for idp, h in hf.items():
             for f in h["f"]:
                 feats["flag:" + f].add(int(idp))
+        # penanda DLPD Mon Billing bulan terakhir sebelum M
+        for fk in ("nol", "jam40", "dev50", "jn400", "jn600", "pecah", "mundur", "kvarh"):
+            r = sb.select("tul_data", f"select=data&id=eq.bd:{prior[-1]}:{fk}")
+            if r:
+                d = r[0]["data"]
+                ii = d["cols"].index("idpel")
+                feats["dlpd:" + fk] = {int(x[ii]) for x in d["rows"] if str(x[ii]).isdigit()}
         # fitur tambahan dari riwayat panjang
         hist = [vecs[o] for o in prior]
         for k, i in enumerate(cur["id"]):
