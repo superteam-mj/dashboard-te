@@ -23,7 +23,11 @@ MIN_SCORE = 25
 COLS = ["idpel", "nama", "alamat", "ulp", "tarif", "daya", "flags", "status", "status_lalu", "kwh", "jam", "lat", "lng", "s", "sd"]
 
 # bobot penanda DLPD pascabayar (potensi pemakaian tidak tercatat / meter dimanipulasi)
-FLAG_PTS = {"nol": 45, "mundur": 40, "jn_turun": 40, "jn_anjlok": 40, "jam40": 35, "jn_datar": 20, "jn6080_turun": 20, "jn6080": 10, "dev50": 25, "kvarh": 20, "pecah": 15, "jn600": 15, "jn400": 10}
+# Bobot disetel dari uji balik terhadap temuan TS (backtest_to.py, riwayat Mon Billing 2026, Apr-Des; lift = hitrate / base rate 0,03%):
+#   kWh jatuh ke 0 (sebelumnya normal) ~65x, jam nyala < 30% median ~37x, jam nyala anjlok > 50% ~26x, DLPD kWh nol ~14x,
+#   jn_turun ~7x, jn_datar ~5x, pecahan ~3x, jam40/kvarh/jn400/dev50 <= ~1,7x, jam nyala 60-80 ~0,3x (tidak lebih baik dari acak).
+FLAG_PTS = {"nol_baru": 60, "jn_drop30": 55, "jn_anjlok": 50, "nol": 45, "mundur": 30, "jn_turun": 25, "jn_datar": 15, "jam40": 10, "kvarh": 10, "pecah": 10,
+            "jn600": 10, "jn6080_turun": 8, "dev50": 5, "jn400": 5}
 FLAG_ORDER = list(FLAG_PTS)
 
 
@@ -128,12 +132,18 @@ def history_flags(order, vecs):
                 fl.append("jn_turun")
         if len(past) >= 2 and sum(past) / len(past) >= ANJLOK_MIN and jn < ANJLOK * (sum(past) / len(past)):
             fl.append("jn_anjlok")
+        pk = [pv["kp"][pv["pos"][i]] for pv in prevs if i in pv["pos"]]
+        if len(pk) >= 2 and cur["kp"][k] == 0 and sorted(pk)[len(pk) // 2] >= 50:
+            fl.append("nol_baru")
+        if len(past) >= 3 and jn > 0 and sorted(past)[len(past) // 2] >= 100 and jn < 0.3 * sorted(past)[len(past) // 2]:
+            fl.append("jn_drop30")
         ser = [jn] + past
         if len(ser) >= 3 and cur["d"][k] >= DATAR_MIN_DAYA and cur["t"][k] not in DATAR_SKIP_TARIF and min(ser) > 0 and max(ser) - min(ser) <= DATAR_TOL * max(ser):
             fl.append("jn_datar")
         if JN_BAND[0] <= jn <= JN_BAND[1] and cur["d"][k] >= BAND_MIN_DAYA:
             avg = sum(past) / len(past) if past else None
-            fl.append("jn6080_turun" if avg and jn <= (1 - BAND_DROP) * avg else "jn6080")
+            if avg and jn <= (1 - BAND_DROP) * avg:  # 60-80 saja tidak lebih baik dari acak (uji balik 2026), hanya yang turun yang dipakai
+                fl.append("jn6080_turun")
         if fl:
             out[str(i)] = {"f": fl, "k": k}
     return out
