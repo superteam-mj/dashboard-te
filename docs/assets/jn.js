@@ -165,6 +165,48 @@
   }
   const b64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('gagal membaca foto')); r.readAsDataURL(blob); });
 
+  // gambar ringkasan (KPI, progres per unit, hasil & tindak lanjut) untuk ditempel ke WhatsApp / PowerPoint
+  function summaryPng() {
+    const rows = inPer(), done = rows.filter(fu), pct = rows.length ? Math.round(done.length / rows.length * 100) : 0;
+    const ulps = [...new Set(rows.map((x) => x.ulp))].sort();
+    const cn = (key, map) => { const m = {}; done.forEach((x) => { const k = fu(x)[key]; m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, v]) => [map[k] || k, v]); };
+    const hs = cn('hasil', HASIL), ts = cn('tindak', TINDAK);
+    const F = 'Segoe UI, Arial, sans-serif', sc = 2, W = 1000, pad = 32;
+    const H = 150 + 100 + 50 + ulps.length * 34 + 30 + 50 + Math.max(hs.length, ts.length, 1) * 30 + pad;
+    const cv = document.createElement('canvas'), g = cv.getContext('2d');
+    cv.width = W * sc; cv.height = H * sc; g.scale(sc, sc);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.textBaseline = 'middle';
+    const T = (t, x, y, font, col, al) => { g.font = font; g.fillStyle = col; g.textAlign = al || 'left'; g.fillText(t, x, y); };
+    g.fillStyle = '#0f2744'; g.fillRect(0, 0, W, 84);
+    T('Monitoring JN720 — ' + PER(cur), pad, 34, `700 24px ${F}`, '#fff');
+    T('PLN UP3 Mamuju · jam nyala melewati 720 jam (selisih kWh billing)', pad, 62, `400 14px ${F}`, '#b9c7e4');
+    const ks = [['Pelanggan JN > 720', fmt(rows.length)], ['kWh terpotong', fmt(rows.reduce((s, x) => s + x.sel, 0))], ['Prioritas Kritis', fmt(rows.filter((x) => x.p === 0).length)], ['Sudah diperiksa', pct + '%  (' + fmt(done.length) + '/' + fmt(rows.length) + ')']];
+    const kw = (W - pad * 2 - 3 * 14) / 4;
+    ks.forEach((k, i) => { const x = pad + i * (kw + 14), y = 106; g.fillStyle = '#eef2f9'; g.fillRect(x, y, kw, 84);
+      T(k[0], x + 14, y + 24, `600 13px ${F}`, '#5b6778'); T(k[1], x + 14, y + 56, `800 ${i === 3 ? 20 : 28}px ${F}`, i === 2 ? '#c0192e' : '#1a2433'); });
+    let y = 226;
+    T('Progres pemeriksaan per unit', pad, y, `700 17px ${F}`, '#1a2433'); y += 30;
+    ulps.forEach((u) => { const a = rows.filter((x) => x.ulp === u), d = a.filter(fu).length, p = a.length ? d / a.length : 0, bx = pad + 130, bw = 560;
+      T(u, pad, y + 10, `600 14px ${F}`, '#1a2433'); g.fillStyle = '#f3b4bd'; g.fillRect(bx, y, bw, 20); g.fillStyle = '#1baf7a'; g.fillRect(bx, y, bw * p, 20);
+      T(d + ' / ' + a.length, bx + bw + 14, y + 10, `400 14px ${F}`, '#5b6778'); T(Math.round(p * 100) + '%', W - pad, y + 10, `800 15px ${F}`, p >= 1 ? '#1baf7a' : '#e34948', 'right'); y += 34; });
+    y += 22;
+    [['Hasil pemeriksaan', hs, pad], ['Tindak lanjut', ts, W / 2 + 10]].forEach(([ttl, list, x0]) => {
+      T(ttl, x0, y, `700 17px ${F}`, '#1a2433');
+      if (!list.length) T('Belum terisi', x0, y + 30, `400 14px ${F}`, '#5b6778');
+      list.forEach(([l, v], i) => { const yy = y + 30 + i * 30; T(l, x0, yy, `400 14px ${F}`, '#1a2433'); T(String(v), x0 + W / 2 - pad - 20, yy, `800 14px ${F}`, '#1a2433', 'right'); g.fillStyle = '#dde3ec'; g.fillRect(x0, yy + 14, W / 2 - pad - 20, 1); });
+    });
+    return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('png'))), 'image/png'));
+  }
+  function flash(b, msg) { const o = b.dataset.l || b.textContent; b.dataset.l = o; b.textContent = msg; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = o; }, 2400); }
+  async function dlPng(b) { const a = document.createElement('a'); a.href = URL.createObjectURL(await summaryPng()); a.download = 'Monitoring_JN720_' + cur + '.png'; document.body.appendChild(a); a.click(); a.remove(); if (b) flash(b, 'Terunduh ✓'); }
+  async function copyImg(b) {
+    try {
+      if (!(navigator.clipboard && window.ClipboardItem)) throw new Error('clipboard');
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': summaryPng() })]);
+      flash(b, 'Tersalin ✓ — tempel dengan Ctrl+V');
+    } catch (e) { try { await dlPng(); flash(b, 'Salin tidak didukung — gambar diunduh'); } catch (e2) { flash(b, 'Gagal membuat gambar'); } }
+  }
+
   function drawGauge(p) {
     if (document.body.dataset.view !== 'jn' || typeof echarts === 'undefined') return;
     if (!gauge) gauge = echarts.init($('jnGauge'), null, { renderer: 'svg' });
@@ -201,6 +243,7 @@
     $('jnPr').onchange = (e) => { F.p = e.target.value; table(); };
     let t = 0; $('jnQ').oninput = (e) => { F.q = e.target.value; clearTimeout(t); t = setTimeout(table, 150); };
     $('jnXls').onclick = xls;
+    $('jnImg').onclick = (e) => copyImg(e.currentTarget); $('jnPng').onclick = (e) => dlPng(e.currentTarget);
     $('jnPClose').onclick = () => { sel = null; panel(); };
     $('jnTbl').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) { sel = b.dataset.k; panel(); } });
     $('jnPanel').addEventListener('click', async (e) => {
