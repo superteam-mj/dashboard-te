@@ -191,8 +191,7 @@ function cekPerubahan() {
   const tok = props.getProperty('GH_TOKEN'), repo = props.getProperty('GH_REPO');
   if (!tok || !repo) throw new Error('Isi Script properties GH_TOKEN dan GH_REPO dulu');
   const sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,
-    listAll().map(function (f) { return f.path.join('/') + '|' + f.mark; }).sort().join('
-')));
+    listAll().map(function (f) { return f.path.join('/') + '|' + f.mark; }).sort().join(',')));
   if (props.getProperty('SIG') === sig) return;
   const r = UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/actions/workflows/sync.yml/dispatches', {
     method: 'post', muteHttpExceptions: true, contentType: 'application/json',
