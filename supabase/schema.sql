@@ -159,8 +159,8 @@ create table if not exists public.jn720_followups (
   id         bigint generated always as identity primary key,
   idpel      text        not null,
   thblrek    text        not null check (thblrek ~ '^[0-9]{6}$'),
-  hasil      text        not null check (hasil in ('beban_wajar', 'stand_salah', 'ct_faktor', 'p2tl', 'tidak_bisa')),
-  tindak     text        not null check (tindak in ('koreksi_rekening', 'perbaikan_ct', 'naik_daya', 'tagsus', 'pantau', 'tidak_perlu')),
+  hasil      text        not null check (hasil in ('beban_wajar', 'stand_salah', 'ct_faktor', 'mcb_tidak_sesuai', 'p2tl', 'tidak_bisa')),
+  tindak     text        not null check (tindak in ('koreksi_rekening', 'perbaikan_ct', 'penormalan_mcb', 'naik_daya', 'tagsus', 'pantau', 'tidak_perlu')),
   catatan    text        check (char_length(catatan) <= 300),
   tanggal    date        not null default current_date,
   created_by text        not null default lower(coalesce(auth.jwt() ->> 'email', '')),
@@ -184,3 +184,9 @@ grant select, insert, delete on public.jn720_followups to authenticated;
 -- 9) Foto bukti pemeriksaan JN720: kolom foto = daftar "idBerkasPenuh|idBerkasThumbnail" di Google Drive (diunggah lewat jembatan Apps Script, bukan Supabase Storage).
 alter table public.jn720_followups add column if not exists foto text[] not null default '{}';
 -- (Bila sebelumnya sempat menjalankan versi lama bagian 9, bucket 'jn720-foto' di Storage tidak dipakai lagi dan boleh dihapus dari Dashboard > Storage.)
+
+-- 10) Opsi baru: hasil 'MCB tidak sesuai' dan tindak lanjut 'Penormalan MCB' (jalankan bila bagian 8 sudah pernah dijalankan)
+alter table public.jn720_followups drop constraint if exists jn720_followups_hasil_check;
+alter table public.jn720_followups add constraint jn720_followups_hasil_check check (hasil in ('beban_wajar', 'stand_salah', 'ct_faktor', 'mcb_tidak_sesuai', 'p2tl', 'tidak_bisa'));
+alter table public.jn720_followups drop constraint if exists jn720_followups_tindak_check;
+alter table public.jn720_followups add constraint jn720_followups_tindak_check check (tindak in ('koreksi_rekening', 'perbaikan_ct', 'penormalan_mcb', 'naik_daya', 'tagsus', 'pantau', 'tidak_perlu'));

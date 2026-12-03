@@ -13,8 +13,8 @@
   const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const PER = (p) => BLN[+p.slice(4) - 1] + ' ' + p.slice(0, 4);
   const BATAS = 720;
-  const HASIL = { beban_wajar: 'Beban memang tinggi (wajar)', stand_salah: 'Stand/pembacaan salah', ct_faktor: 'CT / faktor kali bermasalah', p2tl: 'Temuan P2TL', tidak_bisa: 'Tidak bisa diperiksa' };
-  const TINDAK = { koreksi_rekening: 'Koreksi rekening', perbaikan_ct: 'Perbaikan / ganti CT atau meter', naik_daya: 'Naikkan daya / ubah tarif', tagsus: 'Tagihan susulan P2TL', pantau: 'Pantau bulan depan', tidak_perlu: 'Tidak perlu tindakan' };
+  const HASIL = { beban_wajar: 'Beban memang tinggi (wajar)', stand_salah: 'Stand/pembacaan salah', ct_faktor: 'CT / faktor kali bermasalah', mcb_tidak_sesuai: 'MCB tidak sesuai', p2tl: 'Temuan P2TL', tidak_bisa: 'Tidak bisa diperiksa' };
+  const TINDAK = { koreksi_rekening: 'Koreksi rekening', perbaikan_ct: 'Perbaikan / ganti CT atau meter', penormalan_mcb: 'Penormalan MCB', naik_daya: 'Naikkan daya / ubah tarif', tagsus: 'Tagihan susulan P2TL', pantau: 'Pantau bulan depan', tidak_perlu: 'Tidak perlu tindakan' };
   const PRIO = ['Kritis', 'Tinggi', 'Sedang'], PRIOC = ['#d6232a', '#eb6834', '#6a7380'];
   let D = null, loading = null, ROWS = [], FU = new Map(), fuErr = '', isEditor = false, userMail = '', cur = '', F = { u: '', s: '', q: '', p: '' }, sel = null, gauge = null, BR = '';
 
