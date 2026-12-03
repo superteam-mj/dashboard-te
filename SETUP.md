@@ -105,3 +105,12 @@ token sah dan akunnya terdaftar di `to_editors` sebelum menyimpan. Token jembata
 2. **Deploy → Manage deployments → ikon pensil → Version: New version → Deploy** (alamat `/exec` tetap sama). Setujui izin tambahan bila diminta (akses Drive penuh dan permintaan ke layanan eksternal).
 3. Jalankan bagian 9 `supabase/schema.sql` (menambah kolom `foto`).
 4. Jalankan sinkron `jn720` sekali (Actions → Sinkron Drive → only = jn720); ini menyimpan alamat jembatan ke website.
+
+## Sinkron langsung saat file Drive berubah (tanpa menunggu jadwal)
+
+Jadwal GitHub Actions (tiap 30 menit) dalam praktiknya sering tertunda 1-3 jam. Agar sinkron berjalan beberapa menit setelah file diunggah:
+
+1. GitHub > Settings > Developer settings > Personal access tokens > **Fine-grained tokens** > Generate. Repository access: hanya repo dashboard ini. Permissions: **Actions = Read and write**. Salin tokennya.
+2. Apps Script (proyek yang sama) > ganti `Code.gs` dengan versi terbaru (isi lagi TOKEN dan ROOT_ID) > **Project Settings > Script properties**: tambah `GH_TOKEN` (token tadi) dan `GH_REPO` (`pemilik/nama-repo`, mis. `superteam-mj/dashboard-te`).
+3. **Triggers** (ikon jam) > Add Trigger > fungsi `cekPerubahan` > Time-driven > Minutes timer > **Every 5 minutes**. Setujui izin (akses ke layanan luar).
+4. Selesai. Deploy ulang tidak diperlukan untuk pemicu ini. Gagal? Lihat **Executions** di Apps Script.

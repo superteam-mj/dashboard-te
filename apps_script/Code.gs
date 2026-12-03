@@ -178,3 +178,27 @@ function fotoDelete(ids) {
   });
   return { deleted: n };
 }
+
+// ---------------------------------------------------------------------------
+// Sinkron otomatis begitu ada file baru/berubah di Drive.
+// Pasang pemicu waktu (Triggers > Add trigger > cekPerubahan > Time-driven > tiap 5 menit).
+// Skrip membandingkan daftar file (waktu ubah + ukuran) dengan pengecekan sebelumnya; bila berbeda ->
+// menjalankan workflow "Sinkron Drive ke Supabase" di GitHub lewat API.
+// Butuh Script properties: GH_TOKEN (token GitHub fine-grained, izin Actions: Read and write pada repo ini) dan GH_REPO (mis. superteam-mj/dashboard-te).
+// ---------------------------------------------------------------------------
+function cekPerubahan() {
+  const props = PropertiesService.getScriptProperties();
+  const tok = props.getProperty('GH_TOKEN'), repo = props.getProperty('GH_REPO');
+  if (!tok || !repo) throw new Error('Isi Script properties GH_TOKEN dan GH_REPO dulu');
+  const sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,
+    listAll().map(function (f) { return f.path.join('/') + '|' + f.mark; }).sort().join('
+')));
+  if (props.getProperty('SIG') === sig) return;
+  const r = UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/actions/workflows/sync.yml/dispatches', {
+    method: 'post', muteHttpExceptions: true, contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    payload: JSON.stringify({ ref: 'main' })
+  });
+  if (r.getResponseCode() !== 204) throw new Error('GitHub menolak (' + r.getResponseCode() + '): ' + r.getContentText().slice(0, 200));
+  props.setProperty('SIG', sig);   // disimpan hanya bila berhasil, jadi gagal akan dicoba lagi 5 menit kemudian
+}
