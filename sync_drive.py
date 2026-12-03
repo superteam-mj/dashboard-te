@@ -587,6 +587,9 @@ def main():
                 print("  Tidak ada file .xlsx — dilewati.")
                 continue
             marks = {k: v[0] for k, v in listing.items()}
+            if name == "gm":  # bantu cek: file terbaru yang terlihat di Drive (nama + waktu ubah)
+                for k in sorted(listing, key=lambda k: int(listing[k][0].split("-")[0]), reverse=True)[:3]:
+                    print("    terbaru:", k.rsplit("/", 1)[-1], datetime.fromtimestamp(int(listing[k][0].split("-")[0]) / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
             if name == "koordinat":  # hasil gabungan juga bergantung pada data Mon Billing -> ikut dibangun ulang bila itu berubah
                 b = sb.select("tul_data", "select=generated_at&id=eq.billing")
                 marks["_mon_billing"] = (b[0].get("generated_at") if b else "") or ""
