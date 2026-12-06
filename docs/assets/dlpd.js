@@ -419,6 +419,7 @@
   const TO = { u: '', l: '0', c: '', k: '', h: '', o: 'daya' };
   let pasca = null, pascaErr = '';
   const FLAG_LBL = { nol: 'kWh nol', mundur: 'Stand meter mundur', jam40: '< 40 jam nyala', dev50: 'Selisih > 50%', kvarh: 'kVArh bermasalah', pecah: 'Rekening pecahan', jn600: 'Jam nyala > 600', jn400: 'Jam nyala > 400', jn_turun: 'Jam nyala < 40 (sebelumnya > 40)', jn_anjlok: 'Jam nyala anjlok > 50%', jn_datar: 'Jam nyala datar ≥ 3 bulan (daya besar)', nol_baru: 'kWh jatuh ke 0 (sebelumnya normal)', jn_drop30: 'Jam nyala < 30% median', jn6080: 'Jam nyala 60–80', jn6080_turun: 'Jam nyala 60–80 & turun ≥ 25%' };
+  const SX_COL = '#111827';   // warna khusus meter Sanxing buatan <= 2016
   const ULP_COL = ['#2a78d6', '#e34948', '#1baf7a', '#eda100', '#7a1fa2', '#0aa5b8', '#e87ba4', '#6a7380'];
   let tmap = null, tlayer = null, tPeriod = '', tUlpIdx = {}, hotCur = [], hotSel = null, toPts = [];
   function toScore(r) {
@@ -606,10 +607,10 @@
       L.circle([e.la, e.ln], { radius: 450, color: '#d6232a', weight: 2, dashArray: '6 5', fillColor: '#d6232a', fillOpacity: 0.12, className: 'to-pulse', interactive: false }).addTo(tlayer);
     });
     // titik per pelanggan: warna = ULP; ukuran + cincin merah = tingkat potensi
-    pts.slice().sort((a, b) => a.sc.s - b.sc.s).forEach((p) => {
+    pts.slice().sort((a, b) => a.sc.s - b.sc.s).forEach((p) => {   // Sanxing <= 2016 (skor 100) digambar terakhir = paling atas
       const ri = insp.get(String(p.id)), tried = ri && ri.hasil === 'akses' && inspActive(ri);
-      const lv = toLevel(p.sc.s), fc = ULP_COL[(tUlpIdx[p.u] || 0) % ULP_COL.length], Mk = p.kind === 'pasca' ? Diamond : L.CircleMarker;
-      new Mk([p.la, p.ln], { radius: lv === 2 ? 9 : lv === 1 ? 6.5 : 4, weight: lv === 2 ? 3 : lv === 1 ? 1.5 : 1, color: lv === 2 ? '#d6232a' : '#fff', fillColor: fc, fillOpacity: lv === 0 ? 0.65 : 0.95, dashArray: tried ? '2 3' : null })
+      const lv = toLevel(p.sc.s), fc = p.sc.sx ? SX_COL : ULP_COL[(tUlpIdx[p.u] || 0) % ULP_COL.length], Mk = p.kind === 'pasca' ? Diamond : L.CircleMarker;
+      new Mk([p.la, p.ln], { radius: p.sc.sx ? 10 : lv === 2 ? 9 : lv === 1 ? 6.5 : 4, weight: lv === 2 ? 3 : lv === 1 ? 1.5 : 1, color: lv === 2 ? '#d6232a' : '#fff', fillColor: fc, fillOpacity: lv === 0 ? 0.65 : 0.95, dashArray: tried ? '2 3' : null })
         .bindPopup(() => popupFor(p), { maxWidth: 320 }).addTo(tlayer);
     });
     hot.forEach((e) => L.marker([e.la, e.ln], { icon: L.divIcon({ className: '', html: `<div class="to-pin">${e.rank}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }), zIndexOffset: 1000 })
@@ -619,10 +620,11 @@
     const cnt = {}; pts.forEach((p) => { cnt[p.u] = (cnt[p.u] || 0) + 1; });
     $('dToLegend').innerHTML = Object.keys(tUlpIdx).map((n) => `<span><i style="background:${ULP_COL[tUlpIdx[n] % ULP_COL.length]}"></i>${esc(n)} <b>${fmt(cnt[n] || 0)}</b></span>`).join('') +
       '<span>● prabayar · ◆ pascabayar</span>' +
+      `<span><i style="background:${SX_COL};border:3px solid #d6232a;box-sizing:border-box"></i>Hitam = meter Sanxing ≤ 2016 (tidak beli token &gt; 6 bln) <b>${fmt(pts.filter((p) => p.sc.sx).length)}</b></span>` +
       `<span><i style="background:#fff;border:3px solid #d6232a;box-sizing:border-box"></i>Cincin merah = potensi sangat tinggi <b>${fmt(pts.filter((p) => toLevel(p.sc.s) === 2).length)}</b></span>` +
       '<span><i style="background:#d6232a;opacity:.25"></i>Lingkaran putus-putus = titik panas</span>';
     const nP = pts.filter((p) => p.kind === 'pasca').length;
-    $('dToHint').textContent = `Prabayar ${per().label}: ${fmt(pts.length - nP)} · Pascabayar ${pasca ? pasca.label : '(belum tersedia)'}: ${fmt(nP)} · warna = ULP · ukuran = tingkat potensi`
+    $('dToHint').textContent = `Prabayar ${per().label}: ${fmt(pts.length - nP)} · Pascabayar ${pasca ? pasca.label : '(belum tersedia)'}: ${fmt(nP)} · warna = ULP (hitam = Sanxing ≤ 2016) · ukuran = tingkat potensi`
       + (TO.h === 'tampil' ? '' : ` · ${fmt(hidden)} disembunyikan (sudah diperiksa)`) + (inspErr ? ' · hasil pemeriksaan tidak dapat dimuat' : '');
     $('dToHot').innerHTML = hot.length ? hot.map((e) => `<li><button type="button" data-la="${e.la}" data-ln="${e.ln}" data-z="16" data-h="${e.rank - 1}"><span class="to-rank">${e.rank}</span><span><b>${e.n} pelanggan</b> · ${e.hi} sangat tinggi<small>${esc(Object.entries(e.u).sort((a, b) => b[1] - a[1])[0][0])} · skor ${fmt(e.sum)}</small></span></button></li>`).join('') : '<li class="hint">Belum ada area dengan ≥ 3 pelanggan.</li>';
     const topc = pts.slice().sort(ptCmp).slice(0, 15);
