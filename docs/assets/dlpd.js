@@ -426,7 +426,9 @@
     const a = idle == null ? 0 : idle >= 6 ? 40 : idle === 5 ? 30 : idle === 4 ? 20 : 10;
     const b = d >= 3500 ? 25 : d >= 2200 ? 15 : d >= 1300 ? 8 : 3;
     const ct = c('ct') > 0 ? 0 : 15, p = c('p2tl') > 0 ? 10 : 0;
-    return { s: a + b + ct + p, a, b, ct, p };
+    // aturan khusus: kWh meter Sanxing buatan <= 2016 yang tidak beli token > 6 bulan = potensi sangat tinggi (skor tetap 100, di atas skor biasa)
+    const sx = /sanxing/i.test(c('merek') || '') && c('thn_meter') > 0 && c('thn_meter') <= 2016 && /> ?6/.test(c('kriteria') || '');
+    return { s: sx ? 100 : a + b + ct + p, a, b, ct, p, sx };
   }
   const toLevel = (s) => (s >= 65 ? 2 : s >= 50 ? 1 : 0);
   const LV = ['Biasa', 'Tinggi', 'Sangat tinggi'], LVC = ['#6a7380', '#eb6834', '#d6232a'];
@@ -436,7 +438,7 @@
     const c = (k) => r[col(cols, k)], lv = toLevel(sc.s);
     return `<div class="d-pop"><b>${esc(c('nama') || '-')}</b><br>${esc(c('idpel'))}<br>${esc(c('alamat') || '')}<br>${esc(c('ulp'))} · ${esc(c('tarif'))} · ${fmt(c('daya'))} VA<br>` +
       `Terakhir beli token: ${esc(c('beli_akhir') || '–')}${c('idle') != null ? ` (${c('idle')} bln)` : ''}<br>CT: ${c('ct') > 0 ? 'ada' : 'belum ada'} · P2TL: ${c('p2tl') > 0 ? c('p2tl') : '0'}<br>` +
-      `<span class="to-badge" style="background:${LVC[lv]}">${LV[lv]} · skor ${sc.s}</span> <small>(lama ${sc.a} + daya ${sc.b} + belum CT ${sc.ct} + riwayat P2TL ${sc.p})</small><br>` +
+      `<span class="to-badge" style="background:${LVC[lv]}">${LV[lv]} · skor ${sc.s}</span> <small>${sc.sx ? '(aturan khusus: meter Sanxing buatan ' + esc(c('thn_meter')) + ', tidak beli token &gt; 6 bulan)' : `(lama ${sc.a} + daya ${sc.b} + belum CT ${sc.ct} + riwayat P2TL ${sc.p})`}</small><br>` +
       `<a href="https://www.google.com/maps/dir/?api=1&destination=${c('lat')},${c('lng')}" target="_blank" rel="noopener noreferrer">Navigasi di Google Maps ›</a></div>`;
   }
   // ---- hasil pemeriksaan TO (tabel to_inspections). Hasil normal / temuan / kosong menyembunyikan titik selama 3 bulan; 'akses' tetap tampil.
@@ -574,7 +576,7 @@
       const sc = toScore(r);
       if (toLevel(sc.s) < +TO.l) return;
       pts.push({ r, sc, kind: 'pra', id: r[c('idpel')], la: r[il], ln: r[ig], u: r[iu], nm: r[c('nama')], dy: r[c('daya')],
-        sub: `${r[c('idle')] != null ? r[c('idle')] + ' bln tidak beli' : 'tanpa data beli'}${r[c('ct')] > 0 ? '' : ' · belum CT'}` });
+        sub: `${r[c('idle')] != null ? r[c('idle')] + ' bln tidak beli' : 'tanpa data beli'}${r[c('ct')] > 0 ? '' : ' · belum CT'}${sc.sx ? ' · Sanxing ≤ 2016' : ''}` });
     });
     if (pasca && TO.k !== 'pra' && !TO.c) {
       const g = (r, k) => r[pasca.cols.indexOf(k)];
@@ -625,7 +627,7 @@
     const topc = pts.slice().sort(ptCmp).slice(0, 15);
     document.querySelector('#dToTopH').textContent = TO.o === 'daya' ? 'Prioritas 1: tidak beli token, daya terbesar' : 'Pelanggan potensi tertinggi';
     $('dToTop').innerHTML = topc.map((p, i) => `<li><button type="button" data-la="${p.la}" data-ln="${p.ln}" data-z="18"><span class="to-rank" style="background:${LVC[toLevel(p.sc.s)]}">${i + 1}</span><span><b>${esc(p.nm || '-')}</b> · skor ${p.sc.s}<small>${esc(p.u)} · ${fmt(p.dy)} VA · ${esc(p.sub)}</small></span></button></li>`).join('');
-    $('dToNote').textContent = 'Skor potensi (maks. 90) = lama tidak beli token (≥6 bln 40 · 5 bln 30 · 4 bln 20 · lainnya 10) + daya (≥3.500 VA 25 · ≥2.200 15 · ≥1.300 8 · lainnya 3) + belum ada CT 15 + pernah ada temuan P2TL 10. ' +
+    $('dToNote').textContent = 'Skor potensi (maks. 90; meter Sanxing buatan ≤ 2016 yang tidak beli token > 6 bulan otomatis 100 = sangat tinggi) = lama tidak beli token (≥6 bln 40 · 5 bln 30 · 4 bln 20 · lainnya 10) + daya (≥3.500 VA 25 · ≥2.200 15 · ≥1.300 8 · lainnya 3) + belum ada CT 15 + pernah ada temuan P2TL 10. ' +
       'Sangat tinggi ≥ 65, tinggi 50–64. Skor ini alat bantu memilih TO, bukan bukti pelanggaran; verifikasi tetap lewat pemeriksaan lapangan.';
     $('dToNote').textContent += ' Hasil pemeriksaan Normal, Temuan P2TL, dan Tidak ditemukan/kosong menyembunyikan titik selama 3 bulan (setelah itu muncul lagi bila masih masuk DLPD bulan berjalan); Tidak bisa diakses tetap tampil dengan garis putus-putus.' + (isEditor ? ' Klik titik untuk menginput hasil.' : '') + ' Pascabayar (belah ketupat): skor = penanda terberat (kWh nol 45 · stand mundur 40 · jam nyala < 40 padahal sebelumnya > 40 = 40 · <40 jam 35 · jam nyala anjlok > 50% dari rata-rata 40 · jam nyala datar ≥ 3 bulan pada ≥ 4.400 VA (di luar PJU/P3) 20 · jam nyala 60–80 & turun ≥ 25% 20 · jam nyala 60–80 tanpa penurunan 10 · selisih >50% 25 · kVArh 20 · pecahan 15 · jam nyala >600 15 · >400 10) + 5 per penanda tambahan (maks. 15) + daya (sama seperti prabayar) + 10 bila bulan lalu juga tidak normal. Koordinat dari file DIL' + (pasca ? `; ${fmt(pasca.nocoord)} dari ${fmt(pasca.flagged)} pelanggan ber-penanda tidak punya koordinat` + (pasca.cut ? `; ${fmt(pasca.cut)} skor terendah tidak ditampilkan` : '') : '; data pascabayar belum tersedia (' + pascaErr + ')') + '.';
   }
