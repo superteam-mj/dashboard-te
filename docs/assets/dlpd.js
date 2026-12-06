@@ -437,6 +437,7 @@
   function toPopup(r, sc) {
     const c = (k) => r[col(cols, k)], lv = toLevel(sc.s);
     return `<div class="d-pop"><b>${esc(c('nama') || '-')}</b><br>${esc(c('idpel'))}<br>${esc(c('alamat') || '')}<br>${esc(c('ulp'))} · ${esc(c('tarif'))} · ${fmt(c('daya'))} VA<br>` +
+      `<b>No. meter: ${esc(c('meter') || '–')}</b><br>${esc(c('merek') || 'Merek –')}${c('thn_meter') ? ' · buatan ' + esc(c('thn_meter')) : ''}<br>` +
       `Terakhir beli token: ${esc(c('beli_akhir') || '–')}${c('idle') != null ? ` (${c('idle')} bln)` : ''}<br>CT: ${c('ct') > 0 ? 'ada' : 'belum ada'} · P2TL: ${c('p2tl') > 0 ? c('p2tl') : '0'}<br>` +
       `<span class="to-badge" style="background:${LVC[lv]}">${LV[lv]} · skor ${sc.s}</span> <small>${sc.sx ? '(aturan khusus: meter Sanxing buatan ' + esc(c('thn_meter')) + ', tidak beli token &gt; 6 bulan)' : `(lama ${sc.a} + daya ${sc.b} + belum CT ${sc.ct} + riwayat P2TL ${sc.p})`}</small><br>` +
       `<a href="https://www.google.com/maps/dir/?api=1&destination=${c('lat')},${c('lng')}" target="_blank" rel="noopener noreferrer">Navigasi di Google Maps ›</a></div>`;
