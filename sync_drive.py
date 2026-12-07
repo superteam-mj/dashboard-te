@@ -43,6 +43,7 @@ DPM_DIR = "transaksi energi/mon dpm/"  # menu LBKB; bukan bagian dari 309
 DIL_DIR = "transaksi energi/dil/"  # koordinat pelanggan (untuk peta TO); bukan bagian dari 309
 PJU_DIR = "pengendalian susut/pju/"  # menu PJU Non Meter; bukan bagian dari Laporan Susut
 TS_DIR = "pengendalian susut/p2tl/laporan tagihan susulan/"  # menu P2TL > Realisasi Tagihan Susulan
+INF_DIR = "pengendalian susut/p2tl/to informan/"  # titik TO dari informan (peta TO)
 JN_DIR = "pengendalian susut/p2tl/selisih kwh billing/"  # menu P2TL > Monitoring JN720
 AMR_DIR = "pemeliharaan meter/amr/"  # menu Pemeliharaan Meter > Automatic Meter Reading
 GM_DIR = "pemeliharaan meter/ganti meter h+1/"  # menu Pemeliharaan Meter > Ganti Meter H+1
@@ -58,6 +59,7 @@ TOP = {
     "amr": ("Pemeliharaan Meter", "AMR"),
     "ts": ("Pengendalian Susut", "P2TL/Laporan Tagihan Susulan"),
     "jn720": ("Pengendalian Susut", "P2TL/Selisih kwh Billing"),
+    "informan": ("Pengendalian Susut", "P2TL/TO INFORMAN"),
     "dpm": ("Transaksi Energi", "Mon DPM"),             # rekap pelanggan per RBM vs kode RBM di Monitoring DPM
     "lbt": ("Transaksi Energi", "Mon DPM"),             # file target LBKB (nama file memuat "target") di folder Mon DPM
     "gmt": ("Pemeliharaan Meter", "Ganti Meter H+1"),   # file target Ganti Meter (nama file memuat "target") di folder yang sama
@@ -392,6 +394,16 @@ def publish_jn720(sb: Supa, src: Path, work: Path):
     return warns
 
 
+def publish_informan(sb: Supa, src: Path, work: Path):
+    import build_informan as bi
+    doc, warns = bi.build(src)
+    for x in doc["files"]:
+        print(f"    {x['file']}: {x['rows']} titik")
+    print(f"    {len(doc['rows'])} titik informan")
+    sb.upsert("tul_data", [{"id": "informan", "data": doc, "generated_at": doc["generated_at"]}], "id")
+    return warns
+
+
 def publish_dpm(sb: Supa, src: Path, work: Path):
     import build_dpm as bd
     doc, warns = bd.build(src)
@@ -509,6 +521,8 @@ def _belongs(name: str, path_str: str) -> bool:
         return low.startswith(TS_DIR)
     if name == "jn720":
         return low.startswith(JN_DIR)
+    if name == "informan":
+        return low.startswith(INF_DIR)
     if name == "susut":
         return not (low.startswith(PJU_DIR) or low.startswith("pengendalian susut/p2tl/"))
     return not (low.startswith(BILLING_DIR) or low.startswith(DLPD_DIR) or low.startswith(DIL_DIR) or low.startswith(DPM_DIR)) if name == "tul" else True
@@ -523,7 +537,7 @@ def _ci_dir(parent: Path, name: str) -> Path:
     return parent / name
 
 
-PUBLISH = {"tul": publish_tul, "susut": publish_susut, "billing": publish_billing, "dlpd": publish_dlpd, "gm": publish_gm, "pju": publish_pju, "amr": publish_amr, "ts": publish_ts, "gmt": publish_gmt, "lbt": publish_lbt, "dpm": publish_dpm, "jn720": publish_jn720, "lbkb": publish_lbkb, "koordinat": publish_koordinat}
+PUBLISH = {"tul": publish_tul, "susut": publish_susut, "billing": publish_billing, "dlpd": publish_dlpd, "gm": publish_gm, "pju": publish_pju, "amr": publish_amr, "ts": publish_ts, "gmt": publish_gmt, "lbt": publish_lbt, "dpm": publish_dpm, "jn720": publish_jn720, "informan": publish_informan, "lbkb": publish_lbkb, "koordinat": publish_koordinat}
 
 
 def main():
@@ -531,7 +545,7 @@ def main():
     ap.add_argument("--local-root", type=Path, help="pakai folder lokal sebagai pengganti Drive (uji)")
     ap.add_argument("--dry-run", action="store_true", help="jangan menulis ke Supabase")
     ap.add_argument("--force", action="store_true", help="proses ulang walau tidak ada perubahan")
-    ap.add_argument("--only", choices=["tul", "susut", "billing", "dlpd", "gm", "koordinat", "pju", "amr", "ts", "gmt", "lbt", "dpm", "lbkb", "jn720"], help="hanya satu kumpulan data")
+    ap.add_argument("--only", choices=["tul", "susut", "billing", "dlpd", "gm", "koordinat", "pju", "amr", "ts", "gmt", "lbt", "dpm", "lbkb", "jn720", "informan"], help="hanya satu kumpulan data")
     a = ap.parse_args()
 
     sb = Supa(os.environ.get("SUPABASE_URL", "http://dry.invalid"), os.environ.get("SUPABASE_SERVICE_KEY", "dry"), a.dry_run)
@@ -553,7 +567,7 @@ def main():
                 all_remote = drive.list_files()
             except RuntimeError as e:
                 sys.exit(f"GAGAL: {e}")
-            print(f"Drive: {len(all_remote)} file .xlsx ditemukan.")
+            print(f"Drive: {len(all_remote)} file (.xlsx; .csv hanya di folder TO INFORMAN) ditemukan.")
 
         state = {r["key"]: r["value"] for r in sb.select("sync_state", "select=key,value&key=not.like.gmrec:*")}
 
@@ -565,7 +579,7 @@ def main():
             listing = {}  # path_str -> (penanda, sumber)
             if a.local_root:
                 base = a.local_root / top
-                for p in sorted(base.rglob("*.xlsx")) if base.exists() else []:
+                for p in sorted([*base.rglob("*.xlsx"), *base.rglob("*.csv")]) if base.exists() else []:
                     if p.name.startswith("~$"):
                         continue
                     key = "/".join(p.relative_to(a.local_root).parts)

@@ -417,7 +417,8 @@
   // ---------- peta Target Operasi (TO) P2TL ----------
   // Skor potensi (maks. 90) dihitung di peta dari kolom daftar: lama tidak beli token, daya, status CT, riwayat P2TL.
   const TO = { u: '', l: '0', c: '', k: '', h: '', o: 'daya' };
-  let pasca = null, pascaErr = '';
+  let pasca = null, pascaErr = '', informan = null;
+  const JENIS = { pra: 'Prabayar', pasca: 'Pascabayar', inf: 'Informan' }, INF_COL = '#a100ff', KIND_ORD = { inf: 0, pra: 1, pasca: 2 };
   const FLAG_LBL = { nol: 'kWh nol', mundur: 'Stand meter mundur', jam40: '< 40 jam nyala', dev50: 'Selisih > 50%', kvarh: 'kVArh bermasalah', pecah: 'Rekening pecahan', jn600: 'Jam nyala > 600', jn400: 'Jam nyala > 400', jn_turun: 'Jam nyala < 40 (sebelumnya > 40)', jn_anjlok: 'Jam nyala anjlok > 50%', jn_datar: 'Jam nyala datar ≥ 3 bulan (daya besar)', nol_baru: 'kWh jatuh ke 0 (sebelumnya normal)', jn_drop30: 'Jam nyala < 30% median', jn6080: 'Jam nyala 60–80', jn6080_turun: 'Jam nyala 60–80 & turun ≥ 25%' };
   const SX_COL = '#111827';   // warna khusus meter Sanxing buatan <= 2016
   const ULP_COL = ['#2a78d6', '#e34948', '#1baf7a', '#eda100', '#7a1fa2', '#0aa5b8', '#e87ba4', '#6a7380'];
@@ -434,7 +435,7 @@
   const toLevel = (s) => (s >= 65 ? 2 : s >= 50 ? 1 : 0);
   const LV = ['Biasa', 'Tinggi', 'Sangat tinggi'], LVC = ['#6a7380', '#eb6834', '#d6232a'];
   // urutan prioritas: 'daya' = pelanggan tidak beli token (prabayar) dulu, daya terbesar di atas; 'skor' = skor potensi tertinggi
-  const ptCmp = (a, b) => (TO.o === 'daya' ? (a.kind === 'pra' ? 0 : 1) - (b.kind === 'pra' ? 0 : 1) || (b.dy || 0) - (a.dy || 0) || b.sc.s - a.sc.s : b.sc.s - a.sc.s || (b.dy || 0) - (a.dy || 0));
+  const ptCmp = (a, b) => (TO.o === 'daya' ? KIND_ORD[a.kind] - KIND_ORD[b.kind] || (b.dy || 0) - (a.dy || 0) || b.sc.s - a.sc.s : b.sc.s - a.sc.s || (b.dy || 0) - (a.dy || 0));
   function toPopup(r, sc) {
     const c = (k) => r[col(cols, k)], lv = toLevel(sc.s);
     return `<div class="d-pop"><b>${esc(c('nama') || '-')}</b><br>${esc(c('idpel'))}<br>${esc(c('alamat') || '')}<br>${esc(c('ulp'))} · ${esc(c('tarif'))} · ${fmt(c('daya'))} VA<br>` +
@@ -486,8 +487,13 @@
     }
     return h;
   }
+  function popupInf(p) {
+    return `<div class="d-pop"><b>${esc(p.nm)}</b> <small>(TO informan)</small><br>${p.r.ket ? esc(p.r.ket) + '<br>' : ''}Tanggal laporan: ${esc(p.r.tgl || '–')}<br>` +
+      `<span class="to-badge" style="background:${LVC[2]}">Sangat tinggi · informasi informan</span><br>` +
+      `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.ln}" target="_blank" rel="noopener noreferrer">Navigasi di Google Maps ›</a></div>`;
+  }
   function popupFor(p) {
-    let html = p.kind === 'pasca' ? popupPasca(p.r) : toPopup(p.r, p.sc);
+    let html = p.kind === 'pasca' ? popupPasca(p.r) : p.kind === 'inf' ? popupInf(p) : toPopup(p.r, p.sc);
     const extra = inspBlock(p);
     if (!extra) return html;
     html = html.replace(/<\/div>$/, extra + '</div>');
@@ -545,8 +551,8 @@
   function hotRows(arr, mode) {
     const ord = mode === 'prio' ? arr.slice().sort(ptCmp) : byLocation(arr);
     return ord.map((p, i) => {
-      const alamat = p.kind === 'pasca' ? p.r[pasca.cols.indexOf('alamat')] : (cols.indexOf('alamat') >= 0 ? p.r[col(cols, 'alamat')] : '');
-      return { p, v: [i + 1, String(p.id == null ? '' : p.id), p.nm || '', alamat || '', p.u || '', p.kind === 'pasca' ? 'Pascabayar' : 'Prabayar', +p.dy || 0, p.sc.s, LV[toLevel(p.sc.s)], p.sub || '', p.la, p.ln,
+      const alamat = p.kind === 'inf' ? p.r.ket : p.kind === 'pasca' ? p.r[pasca.cols.indexOf('alamat')] : (cols.indexOf('alamat') >= 0 ? p.r[col(cols, 'alamat')] : '');
+      return { p, v: [i + 1, String(p.id == null ? '' : p.id), p.nm || '', alamat || '', p.u || '', JENIS[p.kind], +p.dy || 0, p.sc.s, LV[toLevel(p.sc.s)], p.sub || '', p.la, p.ln,
         `https://www.google.com/maps?q=${p.la},${p.ln}`, '', ''] };
     });
   }
@@ -572,7 +578,7 @@
   function drawTo(fit) {
     const c = (k) => col(cols, k), il = c('lat'), ig = c('lng'), iu = c('ulp'), ic = c('ct');
     const pts = [];
-    if (TO.k !== 'pasca') allRows.forEach((r) => {
+    if (TO.k !== 'pasca' && TO.k !== 'inf') allRows.forEach((r) => {
       if ((TO.u && r[iu] !== TO.u) || (TO.c && (TO.c === 'sudah') !== (r[ic] > 0))) return;
       if (r[il] == null || r[ig] == null || !inArea(r[il], r[ig])) return;
       const sc = toScore(r);
@@ -580,7 +586,10 @@
       pts.push({ r, sc, kind: 'pra', id: r[c('idpel')], la: r[il], ln: r[ig], u: r[iu], nm: r[c('nama')], dy: r[c('daya')],
         sub: `${r[c('idle')] != null ? r[c('idle')] + ' bln tidak beli' : 'tanpa data beli'}${r[c('ct')] > 0 ? '' : ' · belum CT'}${sc.sx ? ' · Sanxing ≤ 2016' : ''}` });
     });
-    if (pasca && TO.k !== 'pra' && !TO.c) {
+    if (informan && (TO.k === '' || TO.k === 'inf') && !TO.u && !TO.c) informan.rows.forEach((x) => {   // titik dari informan: selalu potensi sangat tinggi
+      pts.push({ r: x, sc: { s: 100, inf: true }, kind: 'inf', id: x.id, la: x.la, ln: x.ln, u: 'Informan', nm: x.nm, dy: 0, sub: 'Informan' + (x.ket ? ' · ' + x.ket : '') });
+    });
+    if (pasca && TO.k !== 'pra' && TO.k !== 'inf' && !TO.c) {
       const g = (r, k) => r[pasca.cols.indexOf(k)];
       pasca.rows.forEach((r) => {
         const u = g(r, 'ulp'), s_ = g(r, 's');
@@ -609,8 +618,8 @@
     // titik per pelanggan: warna = ULP; ukuran + cincin merah = tingkat potensi
     pts.slice().sort((a, b) => a.sc.s - b.sc.s).forEach((p) => {   // Sanxing <= 2016 (skor 100) digambar terakhir = paling atas
       const ri = insp.get(String(p.id)), tried = ri && ri.hasil === 'akses' && inspActive(ri);
-      const lv = toLevel(p.sc.s), fc = p.sc.sx ? SX_COL : ULP_COL[(tUlpIdx[p.u] || 0) % ULP_COL.length], Mk = p.kind === 'pasca' ? Diamond : L.CircleMarker;
-      new Mk([p.la, p.ln], { radius: p.sc.sx ? 10 : lv === 2 ? 9 : lv === 1 ? 6.5 : 4, weight: lv === 2 ? 3 : lv === 1 ? 1.5 : 1, color: lv === 2 ? '#d6232a' : '#fff', fillColor: fc, fillOpacity: lv === 0 ? 0.65 : 0.95, dashArray: tried ? '2 3' : null })
+      const lv = toLevel(p.sc.s), fc = p.sc.inf ? INF_COL : p.sc.sx ? SX_COL : ULP_COL[(tUlpIdx[p.u] || 0) % ULP_COL.length], Mk = p.kind === 'pasca' ? Diamond : L.CircleMarker;
+      new Mk([p.la, p.ln], { radius: p.sc.inf ? 11 : p.sc.sx ? 10 : lv === 2 ? 9 : lv === 1 ? 6.5 : 4, weight: lv === 2 ? 3 : lv === 1 ? 1.5 : 1, color: lv === 2 ? '#d6232a' : '#fff', fillColor: fc, fillOpacity: lv === 0 ? 0.65 : 0.95, dashArray: tried ? '2 3' : null })
         .bindPopup(() => popupFor(p), { maxWidth: 320 }).addTo(tlayer);
     });
     hot.forEach((e) => L.marker([e.la, e.ln], { icon: L.divIcon({ className: '', html: `<div class="to-pin">${e.rank}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }), zIndexOffset: 1000 })
@@ -620,11 +629,12 @@
     const cnt = {}; pts.forEach((p) => { cnt[p.u] = (cnt[p.u] || 0) + 1; });
     $('dToLegend').innerHTML = Object.keys(tUlpIdx).map((n) => `<span><i style="background:${ULP_COL[tUlpIdx[n] % ULP_COL.length]}"></i>${esc(n)} <b>${fmt(cnt[n] || 0)}</b></span>`).join('') +
       '<span>● prabayar · ◆ pascabayar</span>' +
+      (informan ? `<span><i style="background:${INF_COL};border:3px solid #d6232a;box-sizing:border-box"></i>Ungu = TO informan <b>${fmt(pts.filter((p) => p.kind === 'inf').length)}</b></span>` : '') +
       `<span><i style="background:${SX_COL};border:3px solid #d6232a;box-sizing:border-box"></i>Hitam = meter Sanxing ≤ 2016 (tidak beli token &gt; 6 bln) <b>${fmt(pts.filter((p) => p.sc.sx).length)}</b></span>` +
       `<span><i style="background:#fff;border:3px solid #d6232a;box-sizing:border-box"></i>Cincin merah = potensi sangat tinggi <b>${fmt(pts.filter((p) => toLevel(p.sc.s) === 2).length)}</b></span>` +
       '<span><i style="background:#d6232a;opacity:.25"></i>Lingkaran putus-putus = titik panas</span>';
-    const nP = pts.filter((p) => p.kind === 'pasca').length;
-    $('dToHint').textContent = `Prabayar ${per().label}: ${fmt(pts.length - nP)} · Pascabayar ${pasca ? pasca.label : '(belum tersedia)'}: ${fmt(nP)} · warna = ULP (hitam = Sanxing ≤ 2016) · ukuran = tingkat potensi`
+    const nP = pts.filter((p) => p.kind === 'pasca').length, nI = pts.filter((p) => p.kind === 'inf').length;
+    $('dToHint').textContent = `Prabayar ${per().label}: ${fmt(pts.length - nP - nI)} · Informan: ${fmt(nI)} · Pascabayar ${pasca ? pasca.label : '(belum tersedia)'}: ${fmt(nP)} · warna = ULP (hitam = Sanxing ≤ 2016) · ukuran = tingkat potensi`
       + (TO.h === 'tampil' ? '' : ` · ${fmt(hidden)} disembunyikan (sudah diperiksa)`) + (inspErr ? ' · hasil pemeriksaan tidak dapat dimuat' : '');
     $('dToHot').innerHTML = hot.length ? hot.map((e) => `<li><button type="button" data-la="${e.la}" data-ln="${e.ln}" data-z="16" data-h="${e.rank - 1}"><span class="to-rank">${e.rank}</span><span><b>${e.n} pelanggan</b> · ${e.hi} sangat tinggi<small>${esc(Object.entries(e.u).sort((a, b) => b[1] - a[1])[0][0])} · skor ${fmt(e.sum)}</small></span></button></li>`).join('') : '<li class="hint">Belum ada area dengan ≥ 3 pelanggan.</li>';
     const topc = pts.slice().sort(ptCmp).slice(0, 15);
@@ -645,6 +655,12 @@
         if (error) throw new Error(error.message);
         if (data && data.data) pasca = data.data; else pascaErr = 'belum ada';
       } catch (e) { pascaErr = e.message; }
+    }
+    if (!informan) {
+      try {
+        const { data } = await DashAuth.sb.from('tul_data').select('data').eq('id', 'informan').maybeSingle();
+        if (data && data.data) informan = data.data;
+      } catch (e) { /* tanpa data informan peta tetap jalan */ }
     }
     await loadInsp();
     msg.hidden = true;
@@ -676,7 +692,7 @@
       $('dHsQ').addEventListener('input', drawHasil);
       $('dHsCsv').addEventListener('click', () => {
         XlsxMini.download('hasil-pemeriksaan-to.xlsx', 'Hasil TO', ['Tanggal', 'IDPEL', 'Jenis', 'Hasil', 'Catatan', 'Penginput'],
-          hsFiltered().map((r) => [r.tanggal, String(r.idpel == null ? '' : r.idpel), r.jenis === 'pasca' ? 'Pascabayar' : 'Prabayar', HASIL[r.hasil] || r.hasil, r.catatan || '', r.created_by || '']));
+          hsFiltered().map((r) => [r.tanggal, String(r.idpel == null ? '' : r.idpel), JENIS[r.jenis] || r.jenis, HASIL[r.hasil] || r.hasil, r.catatan || '', r.created_by || '']));
       });
     }
     msg.hidden = false; msg.textContent = 'Memuat hasil pemeriksaan…';
@@ -705,7 +721,7 @@
     $('dHsSum').innerHTML = Object.entries(HASIL).map(([k, v]) => `<span style="margin-right:14px"><b>${fmt(cnt[k] || 0)}</b> ${esc(v)}</span>`).join('');
     const shown = rows.slice(0, 500);
     $('dHsTbl').innerHTML = '<thead><tr><th>Tanggal</th><th>IDPEL</th><th>Jenis</th><th>Hasil</th><th>Catatan</th><th>Penginput</th></tr></thead><tbody>' +
-      (shown.map((r) => `<tr><td>${esc(r.tanggal)}</td><td>${esc(r.idpel)}</td><td>${r.jenis === 'pasca' ? 'Pascabayar' : 'Prabayar'}</td><td>${esc(HASIL[r.hasil] || r.hasil)}</td><td>${esc(r.catatan || '')}</td><td>${esc(r.created_by || '')}</td></tr>`).join('') || '<tr><td colspan="6">Belum ada data.</td></tr>') +
+      (shown.map((r) => `<tr><td>${esc(r.tanggal)}</td><td>${esc(r.idpel)}</td><td>${JENIS[r.jenis] || r.jenis}</td><td>${esc(HASIL[r.hasil] || r.hasil)}</td><td>${esc(r.catatan || '')}</td><td>${esc(r.created_by || '')}</td></tr>`).join('') || '<tr><td colspan="6">Belum ada data.</td></tr>') +
       '</tbody>' + (rows.length > 500 ? `<tfoot><tr><td colspan="6">Menampilkan 500 teratas; persempit filter atau unduh CSV untuk semuanya (${fmt(rows.length)}).</td></tr></tfoot>` : '');
   }
 

@@ -190,3 +190,7 @@ alter table public.jn720_followups drop constraint if exists jn720_followups_has
 alter table public.jn720_followups add constraint jn720_followups_hasil_check check (hasil in ('beban_wajar', 'stand_salah', 'ct_faktor', 'mcb_tidak_sesuai', 'p2tl', 'tidak_bisa'));
 alter table public.jn720_followups drop constraint if exists jn720_followups_tindak_check;
 alter table public.jn720_followups add constraint jn720_followups_tindak_check check (tindak in ('koreksi_rekening', 'perbaikan_ct', 'penormalan_mcb', 'naik_daya', 'tagsus', 'pantau', 'tidak_perlu'));
+
+-- 11) Pemeriksaan titik TO Informan di peta TO: jenis baru 'inf' (jalankan sekali)
+alter table public.to_inspections drop constraint if exists to_inspections_jenis_check;
+alter table public.to_inspections add constraint to_inspections_jenis_check check (jenis in ('pra', 'pasca', 'inf'));

@@ -43,7 +43,9 @@ function walk(folder, path, res) {
   while (files.hasNext()) {
     const f = files.next();
     const name = f.getName();
-    if (!/\.xlsx$/i.test(name) || name.indexOf('~$') === 0) continue;
+    // .csv hanya dibaca dari folder "TO INFORMAN" (ekspor aplikasi peta); selebihnya hanya .xlsx
+    const csvOk = /\.csv$/i.test(name) && path.join('/').toLowerCase().indexOf('to informan') >= 0;
+    if (!(/\.xlsx$/i.test(name) || csvOk) || name.indexOf('~$') === 0) continue;
     res.push({ path: path.concat(name), id: f.getId(), mark: f.getLastUpdated().getTime() + '-' + f.getSize() });
   }
   const subs = folder.getFolders();
