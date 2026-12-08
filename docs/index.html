@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="assets/style.css?v=15">
+  <link rel="stylesheet" href="assets/style.css?v=16">
   <link rel="stylesheet" href="assets/leaflet.css">
   <script>
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -140,6 +140,7 @@
               <button type="button" data-p="ts">Realisasi Tagihan Susulan</button>
               <button type="button" data-p="rp">Realisasi P2TL (kategori &amp; hitrate TO)</button>
               <button type="button" data-p="jn">Monitoring JN720</button>
+              <button type="button" data-p="cek">Cek info pelanggan</button>
             </div>
           </div>
         </div>
@@ -739,6 +740,20 @@
     <footer class="foot" id="jnFoot"></footer>
   </main>
 
+  <main class="wrap billing gm" id="cekApp" aria-label="Cek info pelanggan">
+    <div class="s-head"><div class="crumb"><span>Pengendalian Susut</span><i>›</i><span>P2TL</span><i>›</i><b>Cek info pelanggan</b></div>
+      <span class="hint" id="cekBot">Memeriksa bot…</span></div>
+    <article class="card" style="margin-bottom:14px">
+      <form id="cekForm" class="b-dfilters" autocomplete="off">
+        <label class="field b-dq"><span>IDPEL (12 digit)</span><input type="search" id="cekQ" inputmode="numeric" maxlength="15" placeholder="mis. 329200491242" aria-label="IDPEL"></label>
+        <button type="submit" class="btn" id="cekGo">Cek info</button>
+      </form>
+      <p class="hint">Data diambil langsung dari server AP2T lewat bot Telegram, jadi butuh beberapa detik (agenda bisa ±30 detik). Hasil otomatis terhapus dari server setelah 30 menit.</p>
+    </article>
+    <div id="cekOut"></div>
+    <footer class="foot" id="cekFoot"></footer>
+  </main>
+
   <main class="wrap billing gm" id="dpApp" aria-label="Mon DPM">
     <div class="s-head"><div class="crumb"><span>Transaksi Energi</span><i>›</i><b>Mon DPM</b></div></div>
     <div class="s-msg" id="dpMsg" hidden></div>
@@ -1079,7 +1094,7 @@
   <script src="assets/leaflet.js"></script><!-- Leaflet 1.9.4 (BSD-2-Clause) -->
   <script src="assets/share.js?v=6"></script>
   <script src="assets/billing.js?v=7"></script>
-  <script src="assets/dlpd.js?v=20"></script>
+  <script src="assets/dlpd.js?v=21"></script>
   <script src="assets/gm.js?v=9"></script>
   <script src="assets/amr.js?v=2"></script>
   <script src="assets/lbkb.js?v=2"></script>
@@ -1089,10 +1104,11 @@
   <script src="assets/rp.js?v=2"></script>
   <script src="assets/dpm.js?v=1"></script>
   <script src="assets/jn.js?v=5"></script>
+  <script src="assets/cek.js?v=1"></script>
   <script src="assets/beranda.js?v=8"></script>
   <script src="assets/insight.js?v=1"></script>
   <script src="assets/kinerja.js?v=4"></script>
-  <script src="assets/susut.js?v=9"></script>
+  <script src="assets/susut.js?v=10"></script>
   <script src="assets/search.js?v=1"></script>
   <script src="assets/tblx.js?v=1"></script>
 </body>

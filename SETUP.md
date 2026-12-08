@@ -114,3 +114,12 @@ Jadwal GitHub Actions (tiap 30 menit) dalam praktiknya sering tertunda 1-3 jam. 
 2. Apps Script (proyek yang sama) > ganti `Code.gs` dengan versi terbaru (isi lagi TOKEN dan ROOT_ID) > **Project Settings > Script properties**: tambah `GH_TOKEN` (token tadi) dan `GH_REPO` (`pemilik/nama-repo`, mis. `superteam-mj/dashboard-te`).
 3. **Triggers** (ikon jam) > Add Trigger > fungsi `cekPerubahan` > Time-driven > Minutes timer > **Every 5 minutes**. Setujui izin (akses ke layanan luar).
 4. Selesai. Deploy ulang tidak diperlukan untuk pemicu ini. Gagal? Lihat **Executions** di Apps Script.
+
+## Cek info pelanggan di web (lewat bot Telegram)
+
+Menu **Pengendalian Susut › P2TL › Cek info pelanggan**. Web menulis permintaan ke tabel Supabase `cek_requests`; bot Telegram (di komputer kantor) mengambilnya, menarik data dari AP2T, lalu menulis hasilnya kembali. Kredensial AP2T tidak pernah ada di web.
+
+1. Supabase › SQL Editor: jalankan **bagian 12** `supabase/schema.sql`.
+2. Supabase › Project Settings › API: salin **Project URL** dan kunci **service_role** (rahasia, jangan dibagikan atau diunggah ke GitHub).
+3. Di komputer bot, buka `config_telegram_bot.json`, isi `"supabase_url"` dan `"supabase_service_key"`.
+4. Ganti `telegram_bot_cek_idpel.py` dengan versi terbaru, lalu jalankan ulang bot. Log harus menampilkan "Jembatan web aktif".

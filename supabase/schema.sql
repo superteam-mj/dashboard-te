@@ -194,3 +194,40 @@ alter table public.jn720_followups add constraint jn720_followups_tindak_check c
 -- 11) Pemeriksaan titik TO Informan di peta TO: jenis baru 'inf' (jalankan sekali)
 alter table public.to_inspections drop constraint if exists to_inspections_jenis_check;
 alter table public.to_inspections add constraint to_inspections_jenis_check check (jenis in ('pra', 'pasca', 'inf'));
+
+-- 12) Cek info pelanggan dari website lewat bot Telegram: web menulis permintaan ke cek_requests, bot (komputer lain, kunci service_role) mengisi hasilnya.
+--     Semua pengguna login boleh meminta, tetapi hanya melihat/menghapus permintaannya sendiri. Bot menghapus baris yang lebih tua dari 30 menit.
+create table if not exists public.cek_requests (
+  id         bigint generated always as identity primary key,
+  user_id    uuid        not null default auth.uid(),
+  email      text        not null default lower(coalesce(auth.jwt() ->> 'email', '')),
+  jenis      text        not null check (jenis in ('info', 'rek', 'lpb', 'agd')),
+  idpel      text        not null check (idpel ~ '^[0-9]{10,15}$'),
+  opsi       text        check (char_length(opsi) <= 20),
+  status     text        not null default 'baru' check (status in ('baru', 'proses', 'selesai', 'gagal')),
+  hasil      jsonb,
+  created_at timestamptz not null default now(),
+  selesai_at timestamptz
+);
+create index if not exists cek_requests_status_idx on public.cek_requests (status, id);
+alter table public.cek_requests enable row level security;
+drop policy if exists "baca milik sendiri"  on public.cek_requests;
+drop policy if exists "minta milik sendiri" on public.cek_requests;
+drop policy if exists "hapus milik sendiri" on public.cek_requests;
+create policy "baca milik sendiri"  on public.cek_requests for select to authenticated using (user_id = auth.uid());
+create policy "minta milik sendiri" on public.cek_requests for insert to authenticated
+  with check (user_id = auth.uid() and status = 'baru' and hasil is null);
+create policy "hapus milik sendiri" on public.cek_requests for delete to authenticated using (user_id = auth.uid());
+revoke all on public.cek_requests from anon;
+revoke all on public.cek_requests from authenticated;
+grant select, insert, delete on public.cek_requests to authenticated;
+-- batas 20 permintaan per menit per pengguna
+create or replace function public.cek_requests_batas() returns trigger language plpgsql as $$
+begin
+  if (select count(*) from public.cek_requests where user_id = new.user_id and created_at > now() - interval '1 minute') >= 20 then
+    raise exception 'terlalu banyak permintaan, tunggu sebentar';
+  end if;
+  return new;
+end $$;
+drop trigger if exists cek_requests_batas on public.cek_requests;
+create trigger cek_requests_batas before insert on public.cek_requests for each row execute function public.cek_requests_batas();
