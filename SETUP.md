@@ -117,7 +117,7 @@ Jadwal GitHub Actions (tiap 30 menit) dalam praktiknya sering tertunda 1-3 jam. 
 
 ## Cek info pelanggan di web (lewat bot Telegram)
 
-Menu **Pengendalian Susut › P2TL › Cek info pelanggan**. Web menulis permintaan ke tabel Supabase `cek_requests`; bot Telegram (di komputer kantor) mengambilnya, menarik data dari AP2T, lalu menulis hasilnya kembali. Kredensial AP2T tidak pernah ada di web.
+Menu utama **Info Pelanggan**. Web menulis permintaan ke tabel Supabase `cek_requests`; bot Telegram (di komputer kantor) mengambilnya, menarik data dari AP2T, lalu menulis hasilnya kembali. Kredensial AP2T tidak pernah ada di web.
 
 1. Supabase › SQL Editor: jalankan **bagian 12** `supabase/schema.sql`.
 2. Supabase › Project Settings › API: salin **Project URL** dan kunci **service_role** (rahasia, jangan dibagikan atau diunggah ke GitHub).

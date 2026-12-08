@@ -10,9 +10,9 @@
 
   function setView(v, page) {
     document.body.dataset.view = v;
-    const nv = (v === 'dlpd' && (page === 'to' || page === 'hasil')) || v === 'ts' || v === 'rp' || v === 'jn' || v === 'cek' ? 'p2tl' : v; // P2TL = halaman DLPD yang ditampilkan di menu Pengendalian Susut
+    const nv = (v === 'dlpd' && (page === 'to' || page === 'hasil')) || v === 'ts' || v === 'rp' || v === 'jn' ? 'p2tl' : v; // P2TL = halaman DLPD yang ditampilkan di menu Pengendalian Susut
     // menu induk: transaksi = Penjualan + Mon Billing + DLPD; susut = Susut Distribusi + PJU Non Meter
-    const TOP = { transaksi: 'transaksi', billing: 'transaksi', dlpd: 'transaksi', susut: 'susut', pju: 'susut', p2tl: 'susut', ts: 'susut', rp: 'susut', jn: 'susut', cek: 'susut', dpm: 'transaksi', lbkb: 'transaksi', gm: 'gm', amr: 'gm', beranda: 'beranda' };
+    const TOP = { transaksi: 'transaksi', billing: 'transaksi', dlpd: 'transaksi', susut: 'susut', pju: 'susut', p2tl: 'susut', ts: 'susut', rp: 'susut', jn: 'susut', cek: 'cek', dpm: 'transaksi', lbkb: 'transaksi', gm: 'gm', amr: 'gm', beranda: 'beranda' };
     document.querySelectorAll('#sections button[data-v]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.classList.contains('sg-h') ? b.dataset.v === nv : b.dataset.v === TOP[nv] && !b.closest('.sub-groups')));
     });
@@ -27,8 +27,9 @@
       pju: ['Pengendalian Susut · PJU Non Meter', 'PJU Non Meter — Dashboard TE'],
       gm: ['Pemeliharaan Meter · Ganti Meter', 'Ganti Meter — Dashboard TE'],
       amr: ['Pemeliharaan Meter · Automatic Meter Reading', 'Automatic Meter Reading — Dashboard TE'],
+      cek: ['Info Pelanggan', 'Info Pelanggan — Dashboard TE'],
       beranda: ['Beranda · Ringkasan semua menu', 'Beranda — Dashboard TE'] };
-    T.p2tl = v === 'cek' ? ['Pengendalian Susut · P2TL · Cek info pelanggan', 'Cek info pelanggan — Dashboard TE'] : v === 'jn' ? ['Pengendalian Susut · P2TL · Monitoring JN720', 'Monitoring JN720 — Dashboard TE'] : v === 'rp' ? ['Pengendalian Susut · P2TL · Realisasi P2TL', 'Realisasi P2TL — Dashboard TE'] : v === 'ts' ? ['Pengendalian Susut · P2TL · Realisasi Tagihan Susulan', 'Realisasi Tagihan Susulan — Dashboard TE'] : ['Pengendalian Susut · P2TL', 'P2TL — Dashboard TE'];
+    T.p2tl = v === 'jn' ? ['Pengendalian Susut · P2TL · Monitoring JN720', 'Monitoring JN720 — Dashboard TE'] : v === 'rp' ? ['Pengendalian Susut · P2TL · Realisasi P2TL', 'Realisasi P2TL — Dashboard TE'] : v === 'ts' ? ['Pengendalian Susut · P2TL · Realisasi Tagihan Susulan', 'Realisasi Tagihan Susulan — Dashboard TE'] : ['Pengendalian Susut · P2TL', 'P2TL — Dashboard TE'];
     $('subtitle').textContent = T[nv][0];
     document.title = T[nv][1];
     document.body.classList.remove('nav-open');
@@ -586,7 +587,7 @@
 
   function init() {
     document.querySelectorAll('#sections button[data-v]').forEach((b) => {
-      b.onclick = () => (b.dataset.v === 'susut' ? show() : b.dataset.v === 'billing' ? window.DashBilling.show() : b.dataset.v === 'dlpd' ? window.DashDlpd.show() : b.dataset.v === 'p2tl' ? window.DashDlpd.show('to') : b.dataset.v === 'beranda' ? window.DashBeranda.show() : b.dataset.v === 'gm' ? window.DashGm.show() : b.dataset.v === 'lbkb' ? window.DashLbkb.show() : b.dataset.v === 'dpm' ? window.DashDpm.show() : b.dataset.v === 'amr' ? window.DashAmr.show() : b.dataset.v === 'pju' ? window.DashPju.show() : showTransaksi());
+      b.onclick = () => (b.dataset.v === 'susut' ? show() : b.dataset.v === 'billing' ? window.DashBilling.show() : b.dataset.v === 'dlpd' ? window.DashDlpd.show() : b.dataset.v === 'p2tl' ? window.DashDlpd.show('to') : b.dataset.v === 'beranda' ? window.DashBeranda.show() : b.dataset.v === 'cek' ? window.DashCek.show() : b.dataset.v === 'gm' ? window.DashGm.show() : b.dataset.v === 'lbkb' ? window.DashLbkb.show() : b.dataset.v === 'dpm' ? window.DashDpm.show() : b.dataset.v === 'amr' ? window.DashAmr.show() : b.dataset.v === 'pju' ? window.DashPju.show() : showTransaksi());
     });
     initSubnav();
     // menu induk: hanya buka/tutup submenunya sendiri (tanpa pindah halaman, tanpa membuka menu lain)

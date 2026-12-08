@@ -1,4 +1,4 @@
-/* Pengendalian Susut > P2TL > Cek info pelanggan.
+/* Menu utama > Info Pelanggan.
    Web tidak memegang kredensial AP2T. Permintaan ditulis ke tabel Supabase cek_requests (RLS: hanya milik sendiri),
    bot Telegram di komputer kantor mengambilnya, menjalankan pencarian yang sama seperti perintah Telegram, lalu menulis hasilnya kembali.
    Hasil dibaca sekali lalu barisnya dihapus (bot juga menghapus baris > 30 menit). Hash: #cekpel */
@@ -91,7 +91,6 @@
 
   async function show() {
     window.DashSetView('cek');
-    document.querySelectorAll('#subP2tl button[data-p]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.p === 'cek')));
     if (location.hash !== '#cekpel') history.replaceState(null, '', location.pathname + location.search + '#cekpel');
     await DashAuth.ready;
     botStatus(); clearInterval(beat); beat = setInterval(() => { if (document.body.dataset.view === 'cek') botStatus(); }, 30000);
